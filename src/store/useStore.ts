@@ -4,10 +4,10 @@ import type { Drafts } from '@/domain/chunk';
 import { applyUndo, sameValue, UndoEntry, undoEntry } from '@/domain/diff';
 import { Settings } from '@/domain/migrate';
 import { LogInput, logActivity, newId } from '@/domain/model';
-import { activePart, ChunkGiven, currentRun, holdsLockedParts, place, editRoutine, Given, isRunning, JumpTo, ListRef, readRun, Refusal, Result, RoutineEdit, runVerb, Verb } from '@/domain/run';
-import { copiedWords, Copied, copyAndAdd, copyFromLibrary, usesYour } from '@/domain/library';
+import { activePart, ChunkGiven, currentRun, holdsLockedParts, place, editRoutine, Given, isRunning, JumpTo, ListRef, readRoutine, readRun, Refusal, Result, RoutineEdit, routineNamed, runVerb, Verb } from '@/domain/run';
+import { copiedWords, Copied, copyAndAdd, copyFromLibrary, library, usesYour } from '@/domain/library';
 import { beginDraft, cancelDraft, draftEdit, draftOf, DraftResult, hasChanges, saveDraft as saveTheDraft, undoDraftStep } from '@/domain/draft';
-import { Acted, noticeFor, runnerView, whatChanged } from '@/domain/runView';
+import { Acted, alreadyQueued, noticeFor, runnerView, whatChanged } from '@/domain/runView';
 import { Ask, beginCompose, composeAnswer, StartKey } from '@/domain/composer';
 import { Data, emptyData, Id, Run } from '@/domain/types';
 import { nameKey, tidyName } from '@/domain/values';
@@ -287,7 +287,27 @@ interface State {
    * P-100: home's queue — a run's row moved `to` rows (negative: up; a drag is several at once) or to the top (the
    * row's ··· Move up / Move down / To the top, and its grip). One write; a notice ("Moved “X” up") and an Undo.
    */
-  moveInQueue: (runId: Id, to: number | 'top') => Did;
+  /** P-117: and a part's row (`part`), moved among the others the same way. */
+  moveInQueue: (runId: Id, to: number | 'top', part?: Id) => Did;
+  /**
+   * P-117 (owner 2026-11-28: "Next step of anything"): ↑ Queue on a routine (My routines, Plan, a call row: the routine it
+   * calls) — a paused run of it at the end of home's queue, at its depth-first leaf; "Added “X” to Up next" with an Undo.
+   * Already queued: said ("“X” is already in Up next"), nothing written. Never runs anything.
+   */
+  /** `follows`: the press changes the screen (a routine's own Plan becomes its run's): its notice goes there, once. */
+  queueRoutine: (routineId: Id, follows?: boolean) => Did;
+  /** P-117: ↑ Queue on a library row's preview — a method copied (as Copy does, with what it calls) and queued, in ONE write with one Undo; one theirs by that name is queued as it is. */
+  queueFromLibrary: (libId: Id) => Did;
+  /** P-117: ↑ Queue on an In any order part (the tree view) — its own row at the end of the queue; said, with an Undo; already queued: said. */
+  queuePart: (runId: Id, level: number, part: Id) => Did;
+  /** P-117: a part's row taken off home's queue (its ···): only the row — the run and the part are as they were. Undo. */
+  unqueuePart: (runId: Id, part: Id) => Did;
+  /** P-117 ("Field at queue's end"): a one-off task, the typed words, at the end of the queue ("Added “X”", Undo). Refused `empty` for blank words. */
+  addTask: (words: string) => Did;
+  /** P-117: a task's words changed (its ··· Edit words), with an Undo. */
+  editTask: (runId: Id, words: string) => Did;
+  /** P-117: a task's Done ("Done: “X”") or Remove ("Removed “X”") — its row goes, with an Undo (a task's Done is not a run's final finish). */
+  taskOff: (runId: Id, how: 'done' | 'remove') => Did;
   /**
    * P-99: a part of an In any order block taken up (the runner's parts on the block's row, the panel's and a tile's
    * tree view) — `level`, the level holding the block's row. Putting down the part the run is in leaves an Undo and its
@@ -465,6 +485,8 @@ function act(verb: Verb | { kind: 'editRoutine'; routineId: Id; edit: RoutineEdi
     else if ((r.reason === 'cannot' || r.reason === 'parts') && runId !== undefined && holdsLockedParts(s.data, runId)) useStore.setState({ runNotice: { verb: verb.kind, text: PARTS_NEWER, label: '' } });
     // P-99 (repro 3): a value typed in See ahead's fields that the engine will not keep — said; nothing moved, the words stay.
     else if (r.refusedValue) useStore.setState({ runNotice: { verb: verb.kind, text: `Couldn’t keep {${r.refusedValue}}`, label: '' } });
+    // P-117: pushed again — said; nothing is duplicated.
+    else if (r.reason === 'queued') useStore.setState({ runNotice: { verb: verb.kind, text: alreadyQueued(s.data, verb), label: '' } });
     return { ok: false, reason: r.reason ?? 'cannot', ...(r.running && { running: r.running }) };
   }
   // P-96 (ruling 7): finishing ends the run and Pause puts it down — either way the screen goes home.
@@ -557,6 +579,15 @@ function drafted(rootId: Id, r: DraftResult, notice?: { text: string; label: str
     toast: undefined,
   });
   return did;
+}
+
+/** P-117: what a push's Undo takes back ("Undo Add"). */
+const LABELS_ADD = noticeFor('push', undefined).label;
+
+/** P-117: the person's own routine named as the library routine `libId` is (Copy would open theirs instead). */
+function yoursNamed(data: Data, libId: Id): Id | undefined {
+  const lib = readRoutine(library().data, libId);
+  return lib?.named ? routineNamed(data, lib.words)?.id : undefined;
 }
 
 /** What a copy's Undo takes back ("Undo Copy"). */
@@ -781,7 +812,31 @@ export const useStore = create<State>()((set, get) => ({
   typeList: gated<State['typeList']>(refused, (runId, itemId, name, items, refs) => act({ kind: 'value', runId, name, text: items.join('\n'), items, item: itemId, ...(refs && { refs }) }, typingKeeps(runId))),
   changeValue: gated<State['changeValue']>(refused, (runId, name, text) => act({ kind: 'value', runId, name, text }, 'set')),
   typedOver: gated<State['typedOver']>(refused, typedOverValue),
-  moveInQueue: gated<State['moveInQueue']>(refused, (runId, to) => act({ kind: 'queue', runId, to }, 'set')),
+  moveInQueue: gated<State['moveInQueue']>(refused, (runId, to, part) => act({ kind: 'queue', runId, to, ...(part !== undefined && { part }) }, 'set')),
+  queueRoutine: gated<State['queueRoutine']>(refused, (routineId, follows) => {
+    const did = act({ kind: 'push', routineId }, 'set');
+    if (did.ok && follows) set((st) => (st.runNotice ? { runNotice: { ...st.runNotice, follows: true } } : {}));
+    return did;
+  }),
+  queueFromLibrary: gated<State['queueFromLibrary']>(refused, (libId) => {
+    const before = get().data;
+    // One theirs by that name: queued as it is (the library is never written into it).
+    const theirs = yoursNamed(before, libId);
+    if (theirs) return act({ kind: 'push', routineId: theirs }, 'set');
+    const c = copyFromLibrary(before, libId, envNow(), {});
+    if (!c.ok || !c.routineId) return { ok: false, reason: c.reason ?? 'cannot' };
+    const r = runVerb(c.data, { kind: 'push', routineId: c.routineId }, envNow());
+    if (!r.ok) return { ok: false, reason: r.reason ?? 'cannot' };
+    const entry = undoEntry(before, r.data);
+    const name = c.made?.[0] ?? '';
+    set({ data: r.data, undo: entry, runNotice: { verb: 'push', text: `Copied and added “${name}” to Up next${usesYour(c)}`, label: LABELS_ADD, entry }, toVerb: undefined, toast: undefined });
+    return { ok: true, runId: r.runId, routineId: c.routineId };
+  }),
+  queuePart: gated<State['queuePart']>(refused, (runId, level, part) => act({ kind: 'pushPart', runId, level, part }, 'set')),
+  unqueuePart: gated<State['unqueuePart']>(refused, (runId, part) => act({ kind: 'unqueue', runId, part }, 'set')),
+  addTask: gated<State['addTask']>(refused, (words) => act({ kind: 'task', words }, 'set')),
+  editTask: gated<State['editTask']>(refused, (runId, words) => act({ kind: 'taskWords', runId, words }, 'set')),
+  taskOff: gated<State['taskOff']>(refused, (runId, how) => act({ kind: 'taskOff', runId, how }, 'set')),
   takeUpPart: gated<State['takeUpPart']>(refused, (runId, level, part) => {
     const d = get().data;
     const run = readRun(d, runId);

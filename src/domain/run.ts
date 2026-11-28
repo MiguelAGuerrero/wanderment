@@ -64,6 +64,20 @@ export interface Seq {
    * joined before the step after the block. A level of its own for values (see `isScopeSeq`).
    */
   any?: true;
+  /**
+   * P-117: a one-off task — an unnamed sequence (`task: true` stored on it) with one step of the same words, typed in
+   * home's "Add to the queue" field; its run is its row on home. It belongs to no routine: never on My routines.
+   */
+  task?: true;
+}
+
+/**
+ * P-117: a part of an In any order block pushed onto home's queue (↑ Queue in the tree view) — its own row, by `queue`
+ * as a run's row is ordered. Kept on the run (`queued`); what this version does not know on an entry stays on it.
+ */
+export interface QueuedPart {
+  part: Id;
+  queue: number;
 }
 
 /**
@@ -173,6 +187,10 @@ export interface RunState {
    * Absent for every run from before P-100 and for a run never moved: it then stands by when it was started.
    */
   queue?: number;
+  /** P-117: the parts of its In any order blocks pushed onto home's queue, each its own row (see `QueuedPart`). */
+  queued?: QueuedPart[];
+  /** P-117: a `queued` stored in a shape this version cannot read — kept as it is, never written; no part row is read. */
+  queuedLocked?: true;
 }
 
 export interface Env {
@@ -328,7 +346,28 @@ export type Verb =
    * the top. One write (each row's `queue` renumbered 1…n where it changed), so one Undo. Refused `gone` for a run
    * that is not a row, `cannot` past either end; already there: nothing changes.
    */
-  | { kind: 'queue'; runId: Id; to: number | 'top' }
+  | { kind: 'queue'; runId: Id; to: number | 'top'; part?: Id }
+  /**
+   * P-117 (owner 2026-11-28: "Next step of anything"): ↑ Queue on a routine (or a call: the routine it calls) — a run of it
+   * put at the END of home's queue, at the step that would be done next: its depth-first leaf (into calls and steps broken
+   * down, as Step in goes). Paused: no status (it is not the run the app is on) and not touched (no "Last ran") — starting
+   * it is not running it. Refused `queued` (with `runId`) when it has a run going already: nothing is duplicated.
+   */
+  | { kind: 'push'; routineId: Id }
+  /**
+   * P-117: ↑ Queue on a part of an In any order block the run is in (the level `level` holds its row) — its own row, at the
+   * end of the queue (`queued`). Refused `queued` for the part the run is in or one already queued; `ended` for one that
+   * returned or was stopped.
+   */
+  | { kind: 'pushPart'; runId: Id; level: number; part: Id }
+  /** P-117: a part's row taken off home's queue — only the row: the run and the part stay exactly as they are. */
+  | { kind: 'unqueue'; runId: Id; part: Id }
+  /** P-117 ("Field at queue's end"): a one-off task — the typed words, belonging to no routine — at the end of the queue. */
+  | { kind: 'task'; words: string }
+  /** P-117: a task's words changed (its ··· Edit words). */
+  | { kind: 'taskWords'; runId: Id; words: string }
+  /** P-117: a task taken off — `done` (its Done) or `remove` (its ··· Remove): its run ends; with Undo (not a finish). */
+  | { kind: 'taskOff'; runId: Id; how: 'done' | 'remove' }
   /**
    * P-99: take up a part of the In any order block whose row the level `level` holds (the run is on that row, or inside
    * the block): the part the run is in is put down at its place, with its values, and `part` taken up at its own (a part
@@ -383,7 +422,9 @@ export type Refusal =
   /** P-98: a routine can't be a step of itself (directly or through another). */
   | 'self'
   /** P-99: the step after an In any order block waits until every part has returned or been stopped. */
-  | 'parts';
+  | 'parts'
+  /** P-117: it is on home's queue already (pushed again: nothing is duplicated). */
+  | 'queued';
 
 export interface Result {
   ok: boolean;
@@ -463,6 +504,8 @@ export function readRoutine(data: Data, id: Id): Seq | undefined {
   }
   // P-99: an In any order block (an unnamed sequence with `any`; an older build reads it as a step broken down).
   else if (r.named !== true && r.any === true) seq.any = true;
+  // P-117: a one-off task (an older build reads it as an unnamed routine with one step, and its run as any run).
+  else if (r.named !== true && r.task === true) seq.task = true;
   seqs.set(r, seq);
   return seq;
 }
@@ -733,6 +776,13 @@ function readParts(v: unknown, depth: number): Parts | undefined {
   return readable({ ...rest, row: v.row, list });
 }
 
+/** P-117: a run's `queued`, as stored — every entry a part's id (once) and a number; anything else is kept, not read. */
+function readQueued(v: unknown): Pick<RunState, 'queued' | 'queuedLocked'> {
+  if (v === undefined) return {};
+  const ok = Array.isArray(v) && v.every((e, i) => isObject(e) && text(e.part) && !!e.part && typeof e.queue === 'number' && Number.isFinite(e.queue) && v.findIndex((x) => (x as { part?: unknown }).part === e.part) === i);
+  return ok ? { queued: (v as QueuedPart[]).map((e) => ({ ...e })) } : { queuedLocked: true };
+}
+
 const states = new WeakMap<Run, RunState>();
 /** A run as it can be used. Never throws; undefined only when there is no such run. */
 export function readRun(data: Data, id: Id): RunState | undefined {
@@ -758,6 +808,7 @@ export function readRun(data: Data, id: Id): RunState | undefined {
     values: readValues(r.values),
     // P-100: only a number this version can order by (anything else is left in the record as it is, and not read).
     ...(typeof r.queue === 'number' && Number.isFinite(r.queue) && { queue: r.queue }),
+    ...readQueued(r.queued),
   };
   states.set(r, run);
   return run;
@@ -925,28 +976,186 @@ export function queueRuns(data: Data): RunState[] {
   return [...one.values()].filter((r) => !!readRoutine(data, r.routineId) && !!place(data, r)).sort(byQueue);
 }
 
-/** P-100: a row moved in home's queue (`Verb` 'queue'). */
-function requeue(data: Data, runId: Id, to: number | 'top'): Result {
-  const rows = queueRuns(data);
-  const i = rows.findIndex((r) => r.id === runId);
+/**
+ * P-117: one row of home's queue — a run (`part` absent: the run's own row) or a part of one of its In any order blocks
+ * pushed onto the queue (`level`: the level holding the block's row). `key`: where it stands (lower: higher up).
+ */
+export interface QueueRow {
+  run: RunState;
+  part?: Id;
+  level?: number;
+  key: number;
+}
+
+/**
+ * P-117: the queued parts of a run that are rows — each still a part of a block the run is in, neither ended nor the part
+ * the run is in now (that one is the run's own row). One that is not (the block left, the part finished) is not shown.
+ */
+export function queuedParts(data: Data, run: RunState): { part: Id; level: number; queue: number }[] {
+  const at = run.queued?.length ? place(data, run) : undefined;
+  if (!at) return [];
+  const out: { part: Id; level: number; queue: number }[] = [];
+  for (const q of run.queued!) {
+    for (let i = at.frames.length - 1; i >= 0; i--) {
+      const f = at.frames[i];
+      const block = anyBlock(data, run, view(data, run, f.seq)?.items.find((x) => x.id === f.at));
+      if (!block?.items.some((p) => p.id === q.part)) continue;
+      if (lockedParts(f) || partsOf(f)?.list.find((x) => x.item === q.part)?.ended || activePart(data, run, at.frames, i) === q.part) break;
+      out.push({ part: q.part, level: i, queue: q.queue });
+      break;
+    }
+  }
+  return out;
+}
+
+/** P-117: home's queue, every row — each run's own (`queueRuns`) and its queued parts — top first. */
+export function queueRows(data: Data): QueueRow[] {
+  const rows: QueueRow[] = queueRuns(data).flatMap((run) => [{ run, key: queueKey(run) }, ...queuedParts(data, run).map((q) => ({ run, part: q.part, level: q.level, key: q.queue }))]);
+  return rows.sort((a, b) => a.key - b.key || (a.part === undefined ? 0 : 1) - (b.part === undefined ? 0 : 1) || byStart(a.run, b.run) || ((a.part ?? '') < (b.part ?? '') ? -1 : (a.part ?? '') > (b.part ?? '') ? 1 : 0));
+}
+
+/** P-117: the place at the end of home's queue — after every row (and never before now: as a run started now stands). */
+function endKey(data: Data, env: Env): number {
+  const keys = queueRows(data).map((r) => r.key).filter((k) => k < Number.MAX_VALUE);
+  const now = Date.parse(env.now);
+  return Math.max(Number.isFinite(now) ? now : 0, keys.length ? Math.max(...keys) + 1 : 0);
+}
+
+/** P-100: a row moved in home's queue (`Verb` 'queue'). P-117: a part's row too (`part`); the rows are renumbered together. */
+function requeue(data: Data, runId: Id, to: number | 'top', part?: Id): Result {
+  const rows = queueRows(data);
+  const i = rows.findIndex((r) => r.run.id === runId && r.part === part);
   if (i < 0) return refuse(data, 'gone');
   const j = to === 'top' ? 0 : Number.isInteger(to) ? i + to : -1;
   if (j < 0 || j >= rows.length) return refuse(data, 'cannot');
   if (j === i) return done(data);
   // (F-1, storage F5: a `queue` this version cannot read is never written over — the row holding one is not moved, and
   // stays where it reads.)
-  const unread = (r: RunState) => {
-    const q = own(data.runs, r.id)!.queue as unknown;
+  const unread = (r: QueueRow) => {
+    if (r.part !== undefined) return false;
+    const q = own(data.runs, r.run.id)!.queue as unknown;
     return q !== undefined && !(typeof q === 'number' && Number.isFinite(q));
   };
   if (unread(rows[i])) return refuse(data, 'cannot');
-  const order = rows.filter((r) => r.id !== runId);
+  const order = rows.filter((_, k) => k !== i);
   order.splice(j, 0, rows[i]);
   let next = data;
   order.forEach((r, k) => {
-    const raw = own(next.runs, r.id)!;
-    if (raw.queue !== k + 1 && !unread(r)) next = putRun(next, patched(raw, { queue: k + 1 }));
+    const raw = own(next.runs, r.run.id)!;
+    if (r.part === undefined) {
+      if (raw.queue !== k + 1 && !unread(r)) next = putRun(next, patched(raw, { queue: k + 1 }));
+      return;
+    }
+    const list = raw.queued as QueuedPart[];
+    if (list.find((e) => e.part === r.part)?.queue !== k + 1) next = putRun(next, patched(raw, { queued: list.map((e) => (e.part === r.part ? { ...e, queue: k + 1 } : e)) }));
   });
+  return done(next);
+}
+
+/** P-117: the run of a routine going, if any (one routine, one run going). */
+const goingRun = (data: Data, routineId: Id): RunState | undefined => openRuns(data).find((r) => r.routineId === routineId);
+
+/** P-117: a row a run rests on that holds smaller steps Step in goes into: a call (live, with steps) or a step broken down. */
+function intoLeaf(data: Data, run: RunState, item: Item | undefined): boolean {
+  if (!isRef(item)) return false;
+  const s = view(data, run, item.ref);
+  if (!s?.items.length || s.each || s.any) return false;
+  return s.named ? isLiveCall(data, item) : true;
+}
+
+/** P-117: ↑ Queue on a routine (`Verb` 'push'). */
+function push(data: Data, routineId: Id, env: Env): Result {
+  const s = readRoutine(data, routineId);
+  if (!s || s.removedAt || !s.named) return refuse(data, 'gone');
+  const had = goingRun(data, routineId);
+  if (had) return refuse(data, 'queued', { runId: had.id });
+  const first = s.items[0];
+  if (!first) return refuse(data, 'empty');
+  const run: Run = {
+    id: env.id(),
+    routineId,
+    startedAt: env.now,
+    ...(isWait(first) && { waitingSince: env.now }),
+    frames: [{ seq: routineId, at: first.id, round: 1 }],
+    changes: [],
+    queue: endKey(data, env),
+  };
+  // Arriving: into a for each as Start goes; then down to the leaf, as Step in goes (a call's inputs as it passes them).
+  let out = landEach(done(putRun(data, run)), run.id, env);
+  for (let guard = 0; out.ok && guard < MAX_DEPTH; guard++) {
+    const l = load(out.data, run.id);
+    if (typeof l === 'string' || l.at.frames.length >= MAX_DEPTH || !intoLeaf(out.data, l.run, l.at.item)) break;
+    const r = landEach(stepIn(out.data, run.id, env), run.id, env);
+    if (!r.ok) break;
+    out = { ...out, data: r.data };
+  }
+  const raw = own(out.data.runs, run.id);
+  // (A routine that passes straight through — a for each over nothing — has no step to queue.)
+  if (!raw || raw.endedAt) return refuse(data, 'empty');
+  // Not touched: "Last ran" stays where it is; nothing is running.
+  return done(putRun(out.data, patched(raw, { touchedAt: undefined, reason: undefined })), { runId: run.id });
+}
+
+/** P-117: ↑ Queue on a part (`Verb` 'pushPart'). */
+function pushPart(data: Data, runId: Id, level: number, partId: Id, env: Env): Result {
+  const l = load(data, runId);
+  if (typeof l === 'string') return refuse(data, l);
+  const f = Number.isInteger(level) ? l.at.frames[level] : undefined;
+  const block = f ? anyBlock(data, l.run, view(data, l.run, f.seq)?.items.find((x) => x.id === f.at)) : undefined;
+  if (!f || !block?.items.some((p) => p.id === partId)) return refuse(data, 'no-such-step');
+  if (lockedParts(f) || l.run.queuedLocked) return refuse(data, 'cannot');
+  if (partsOf(f)?.list.find((x) => x.item === partId)?.ended) return refuse(data, 'ended');
+  if (activePart(data, l.run, l.at.frames, level) === partId || l.run.queued?.some((q) => q.part === partId)) return refuse(data, 'queued', { runId });
+  const list = Array.isArray(l.raw.queued) ? (l.raw.queued as QueuedPart[]) : [];
+  // (No `runId` in the answer: a write that names a run it found is taken for a Resume, with nothing to take back.)
+  return done(putRun(data, patched(l.raw, { queued: [...list, { part: partId, queue: endKey(data, env) }] })));
+}
+
+/** P-117: a part's row taken off (`Verb` 'unqueue'): its entry goes; the run and the part are as they were. */
+function unqueue(data: Data, runId: Id, partId: Id): Result {
+  const raw = own(data.runs, runId);
+  const run = readRun(data, runId);
+  if (!raw || !run || run.endedAt || !run.queued?.some((q) => q.part === partId)) return refuse(data, 'gone');
+  const rest = (raw.queued as QueuedPart[]).filter((q) => q.part !== partId);
+  return done(putRun(data, patched(raw, { queued: rest.length ? rest : undefined })));
+}
+
+/** P-117: the task an open run is, with its record. */
+function taskOf(data: Data, runId: Id): { raw: Run; run: RunState; routine: Routine } | undefined {
+  const raw = own(data.runs, runId);
+  const run = readRun(data, runId);
+  const routine = run ? own(data.routines, run.routineId) : undefined;
+  if (!raw || !run || run.endedAt || !routine || !readRoutine(data, run.routineId)?.task) return undefined;
+  return { raw, run, routine };
+}
+
+/** P-117: a one-off task added (`Verb` 'task') — an unnamed routine of one step, and its run, at the end of the queue. */
+function addTask(data: Data, typed: string, env: Env): Result {
+  const words = typeof typed === 'string' ? typed.trim() : '';
+  if (!words) return refuse(data, 'empty');
+  const routine: Routine = { id: env.id(), words, named: false, task: true, createdAt: env.now, items: [{ id: env.id(), text: words }], open: false, home: false };
+  const run: Run = { id: env.id(), routineId: routine.id, startedAt: env.now, frames: [{ seq: routine.id, at: (routine.items as Item[])[0].id, round: 1 }], changes: [], queue: endKey(data, env) };
+  return done(putRun(putRoutine(data, routine), run), { runId: run.id, routineId: routine.id });
+}
+
+/** P-117: a task's words changed (`Verb` 'taskWords'): its name and its one step, in one write. */
+function taskWords(data: Data, runId: Id, typed: string): Result {
+  const t = taskOf(data, runId);
+  if (!t) return refuse(data, 'gone');
+  const words = typeof typed === 'string' ? typed.trim() : '';
+  if (!words) return refuse(data, 'empty');
+  if (words === t.routine.words) return done(data);
+  const at = t.run.frames[0]?.at;
+  const items = (Array.isArray(t.routine.items) ? t.routine.items : []).map((i) => (isObject(i) && i.id === at && text(i.text) ? { ...i, text: words } : i));
+  return done(putRoutine(data, patched(t.routine, { words, items })));
+}
+
+/** P-117: a task taken off (`Verb` 'taskOff'): its run ended (Done) — and, removed, its routine taken out too. */
+function taskOff(data: Data, runId: Id, how: 'done' | 'remove', env: Env): Result {
+  const t = taskOf(data, runId);
+  if (!t) return refuse(data, 'gone');
+  let next = setStatus(putRun(data, patched(t.raw, { endedAt: env.now, endedBy: 'done', touchedAt: env.now, waitingSince: undefined, mode: undefined })), runId, undefined);
+  if (how === 'remove') next = putRoutine(next, patched(t.routine, { removedAt: env.now }));
   return done(next);
 }
 
@@ -2136,7 +2345,9 @@ function tookUp(data: Data, runId: Id, level: number, part: Part | undefined, pa
   if (!f || f.at === null) return data;
   const frames = [...run.frames];
   frames[level] = { ...f, parts: withPart(partsOf(f) ?? { row: f.at, list: [] }, partId, (p) => patched(p, { ended: undefined, touchedAt: env.now, frames: undefined, values: undefined, since: undefined })) };
-  let next = putRun(data, patched(raw, { frames }));
+  // P-117: a part taken up that was queued is the run's own row now — its own row goes (a `queued` this version cannot read stays).
+  const rest = run.queued?.some((q) => q.part === partId) ? (raw.queued as QueuedPart[]).filter((q) => q.part !== partId) : undefined;
+  let next = putRun(data, patched(raw, { frames, ...(rest && { queued: rest.length ? rest : undefined }) }));
   if (part?.values?.length) next = addValues(next, runId, part.values);
   const now = place(next, readRun(next, runId)!);
   if (part?.since && isWait(now?.item)) next = putRun(next, patched(own(next.runs, runId)!, { waitingSince: part.since }));
@@ -3648,7 +3859,19 @@ function verbOf(data: Data, verb: Verb, env: Env): Result {
     case 'value':
       return setValue(data, verb.runId, verb.name, verb.text, verb.item, env, verb.items, verb.refs);
     case 'queue':
-      return requeue(data, verb.runId, verb.to);
+      return requeue(data, verb.runId, verb.to, verb.part);
+    case 'push':
+      return push(data, verb.routineId, env);
+    case 'pushPart':
+      return pushPart(data, verb.runId, verb.level, verb.part, env);
+    case 'unqueue':
+      return unqueue(data, verb.runId, verb.part);
+    case 'task':
+      return addTask(data, verb.words, env);
+    case 'taskWords':
+      return taskWords(data, verb.runId, verb.words);
+    case 'taskOff':
+      return taskOff(data, verb.runId, verb.how, env);
     case 'part':
       return takeUp(data, verb.runId, verb.level, verb.part, env);
     default:

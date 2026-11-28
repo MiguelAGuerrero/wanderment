@@ -1533,6 +1533,18 @@ describe('holding the data only while the page is visible (P-29 part B)', () => 
      * Every action that changes the data, with arguments that do change something. (P-89: the old app's
      * actions are gone; what is left is Undo, import's replace, taking the data back, and the runner's.)
      */
+    /** P-117: a task ("Buy milk", the run t1), put there directly (as a load would). */
+    const tasked = (store: Store) => {
+      const held = store.getState().storage;
+      if (held.state !== 'ready' || held.reconnecting) return;
+      store.setState((st) => ({
+        data: {
+          ...st.data,
+          routines: { ...st.data.routines, k1: { id: 'k1', words: 'Buy milk', named: false, task: true, createdAt: at, items: [{ id: 'k1s', text: 'Buy milk' }], open: false, home: false } },
+          runs: { ...st.data.runs, t1: { id: 't1', routineId: 'k1', startedAt: at, frames: [{ seq: 'k1', at: 'k1s', round: 1 }], changes: [], queue: 1 } },
+        },
+      }));
+    };
     /** P-115: g1 with a draft in P-115's shape (`edited`: one edit in it), put there directly (as a load would). */
     const drafting = (edited = false) => (store: Store) => {
       going()(store);
@@ -1584,6 +1596,31 @@ describe('holding the data only while the page is visible (P-29 part B)', () => 
           store.setState((st) => ({ data: { ...st.data, runs: { ...st.data.runs, n2: { id: 'n2', routineId: 'g2', startedAt: '2030-01-01T00:00:00.000Z', touchedAt: at, frames: [{ seq: 'g2', at: 'q', round: 1 }], changes: [] } } } }));
         },
       },
+      // P-117: the work queue — ↑ Queue on a routine (g2, nothing going), on a library row (a method), on a part (the run on
+      // the block's row); a part's row taken off; a task added, its words changed, its Done.
+      queueRoutine: { args: ['g2'], setup: going({ status: 'paused' }) },
+      queueFromLibrary: { args: ['lib-recall'] },
+      queuePart: {
+        args: ['n1', 0, 'p2'],
+        setup: (store) => {
+          going({ frames: [{ seq: 'g1', at: 'y', round: 1 }] })(store);
+          const g1 = store.getState().data.routines.g1;
+          if (!g1) return;
+          store.setState((st) => ({ data: { ...st.data, routines: { ...st.data.routines, g1: { ...g1, items: [{ id: 'y', ref: 'g3' }, ...(g1.items as unknown[])] }, g3: { id: 'g3', words: 'In any order', named: false, createdAt: at, any: true, items: [{ id: 'p1', text: 'Study' }, { id: 'p2', text: 'Practise' }] } } } }));
+        },
+      },
+      unqueuePart: {
+        args: ['n1', 'p2'],
+        setup: (store) => {
+          going({ frames: [{ seq: 'g1', at: 'y', round: 1 }], queued: [{ part: 'p2', queue: 5 }] })(store);
+          const g1 = store.getState().data.routines.g1;
+          if (!g1) return;
+          store.setState((st) => ({ data: { ...st.data, routines: { ...st.data.routines, g1: { ...g1, items: [{ id: 'y', ref: 'g3' }, ...(g1.items as unknown[])] }, g3: { id: 'g3', words: 'In any order', named: false, createdAt: at, any: true, items: [{ id: 'p1', text: 'Study' }, { id: 'p2', text: 'Practise' }] } } } }));
+        },
+      },
+      addTask: { args: ['Buy milk'] },
+      editTask: { args: ['t1', 'Buy oat milk'], setup: tasked },
+      taskOff: { args: ['t1', 'done'], setup: tasked },
       // P-99: a part of an In any order block taken up (the run on the block's row).
       takeUpPart: {
         args: ['n1', 0, 'p1'],
@@ -6229,6 +6266,183 @@ describe('holding the data only while the page is visible (P-29 part B)', () => 
       store = await reload();
       expect(store.getState().data).toEqual(exported);
       await isAsBuilt(store.getState().data, ids);
+      expect(JSON.parse(toBackup(store.getState().data)).data).toEqual(exported);
+    });
+  });
+
+  // ───────── P-117: the work queue ─────────
+  describe('P-117: tasks, pushed routines and pushed parts — and their order — survive reload, journal replay, the fallback, hand-over, undo, export and import; nothing else is written', () => {
+    async function reload() {
+      (await import('./persistence')).stopPersistence();
+      page = fakePage();
+      fakeLocks();
+      const store = await load();
+      await tick(30);
+      return store;
+    }
+    type Ids = { tea: string; hands: string; teaRun: string; handsRun: string; milk: string };
+    /**
+     * Through the store's actions: "Make tea" (two steps) and "Get better at hands" (Warm up; In any order: Gesture
+     * practice, Study) made; Get better at hands started, taken into its block (Gesture practice) and paused; Make tea
+     * pushed (↑ Queue); "Buy milk" typed as a task; the part "Study" pushed; then Buy milk moved to the top.
+     */
+    async function build(store: Store): Promise<Ids> {
+      const g = () => store.getState();
+      const made = (name: string) => {
+        const m = g().createRoutine(name);
+        if (!m.ok || !m.routineId) throw new Error('New: was refused');
+        return m.routineId;
+      };
+      const tea = made('Make tea');
+      expect(g().editRoutine(tea, { kind: 'addStep', text: 'Boil the water' }).ok).toBe(true);
+      expect(g().editRoutine(tea, { kind: 'addStep', text: 'Pour' }).ok).toBe(true);
+      const hands = made('Get better at hands');
+      expect(g().editRoutine(hands, { kind: 'addStep', text: 'Warm up' }).ok).toBe(true);
+      expect(g().editRoutine(hands, { kind: 'addAny', parts: ['Gesture practice', 'Study'] }).ok).toBe(true);
+      const started = g().startRoutine(hands);
+      if (!started.ok || !started.runId) throw new Error('Start was refused');
+      const handsRun = started.runId;
+      expect(g().nextStep(handsRun).ok).toBe(true);
+      const block = (g().data.routines[hands].items as { ref?: string }[]).find((i) => i.ref)!.ref!;
+      const [gesture, study] = (g().data.routines[block].items as { id: string }[]).map((i) => i.id);
+      expect(g().takeUpPart(handsRun, 0, gesture).ok).toBe(true);
+      expect(g().pauseRun(handsRun).ok).toBe(true);
+      await tick(5);
+      const pushed = g().queueRoutine(tea);
+      if (!pushed.ok || !pushed.runId) throw new Error('↑ Queue was refused');
+      expect(g().runNotice?.text).toBe('Added “Make tea” to Up next');
+      await tick(5);
+      const task = g().addTask('Buy milk');
+      if (!task.ok || !task.runId) throw new Error('Add to the queue was refused');
+      await tick(5);
+      expect(g().queuePart(handsRun, 0, study).ok).toBe(true);
+      expect(g().moveInQueue(task.runId, 'top').ok).toBe(true);
+      return { tea, hands, teaRun: pushed.runId, handsRun, milk: task.runId };
+    }
+    const rowsOf = async (data: Parameters<typeof import('@/domain/runView').homeQueue>[0]) => (await import('@/domain/runView')).homeQueue(data).map((t) => `${t.name}${t.queuedPart ? ` / ${t.part}` : ''}${t.task ? ' (task)' : ''}: ${t.at}`);
+    const AS_BUILT = ['Buy milk (task): Buy milk', 'Get better at hands: Gesture practice', 'Make tea: Boil the water', 'Get better at hands / Study: Study'];
+
+    it('reload: each is saved as it is made, its Undo taken back on disk too; the pushed run is paused, not running', async () => {
+      fakeLocks();
+      let store = await load();
+      const ids = await build(store);
+      await tick(30);
+      const disk = await onDisk();
+      expect(await rowsOf(disk)).toEqual(AS_BUILT);
+      expect(disk.runs[ids.teaRun].status).toBeUndefined();
+      expect(disk.routines[disk.runs[ids.milk].routineId]).toMatchObject({ words: 'Buy milk', named: false, task: true });
+      store = await reload();
+      expect(store.getState().data).toEqual(disk);
+      // Done on the task, then its Undo: on disk as it was.
+      expect(store.getState().taskOff(ids.milk, 'done').ok).toBe(true);
+      expect(store.getState().runNotice?.text).toBe('Done: “Buy milk”');
+      await tick(30);
+      expect(await rowsOf(await onDisk())).toEqual(AS_BUILT.slice(1));
+      expect(store.getState().undoLast()).toBe(true);
+      await tick(30);
+      expect(await onDisk()).toEqual(disk);
+      // A part's row taken off, then its Undo: the run itself never changed but for the row.
+      expect(store.getState().unqueuePart(ids.handsRun, (disk.runs[ids.handsRun].queued as { part: string }[])[0].part).ok).toBe(true);
+      await tick(30);
+      const off = await onDisk();
+      const { queued: _q, ...was } = disk.runs[ids.handsRun];
+      expect(off.runs[ids.handsRun]).toEqual(was);
+      expect(store.getState().undoLast()).toBe(true);
+      await tick(30);
+      expect(await onDisk()).toEqual(disk);
+      store = await reload();
+      expect(await rowsOf(store.getState().data)).toEqual(AS_BUILT);
+    });
+
+    it('journal replay: a task added and its words changed while no write commits (the tab dies) are there after a reload', async () => {
+      fakeLocks();
+      let store = await load();
+      const ids = await build(store);
+      await tick(30);
+      env.state.hangWrites = true;
+      expect(store.getState().editTask(ids.milk, 'Buy oat milk').ok).toBe(true);
+      expect(store.getState().addTask('Post the letter').ok).toBe(true);
+      await tick(30);
+      const data = store.getState().data;
+      env.state.hangWrites = false;
+      store = await reload();
+      expect(store.getState().data).toEqual(data);
+      expect((await rowsOf(data))[0]).toBe('Buy oat milk (task): Buy oat milk');
+      expect((await rowsOf(data)).at(-1)).toBe('Post the letter (task): Post the letter');
+      expect(env.ls.has('wanderment:journal')).toBe(false);
+      expect(await onDisk()).toEqual(data);
+    });
+
+    it('the localStorage fallback keeps all of it, and moves it into SQLite once it can', async () => {
+      env.state.openError = new Error('no OPFS');
+      fakeLocks();
+      let store = await load();
+      await build(store);
+      await tick(30);
+      const data = store.getState().data;
+      const blob = JSON.parse(env.ls.get('wanderment')!).state.data;
+      expect(await rowsOf(blob)).toEqual(AS_BUILT);
+      store = await reload();
+      expect(store.getState().data).toEqual(data);
+      env.state.openError = undefined;
+      store = await reload();
+      expect(store.getState().storage).toEqual(READY);
+      expect(store.getState().data).toEqual(data);
+      expect(await onDisk()).toEqual(data);
+    });
+
+    it('hand-over with a take-back: a task still only in the journal when hidden stays on top of another page’s change; the other page’s change is taken', async () => {
+      fakeLocks();
+      const store = await load();
+      const ids = await build(store);
+      await tick(30);
+      writeGate = deferred();
+      expect(store.getState().addTask('Water the plants').ok).toBe(true);
+      await tick(0);
+      expect(store.getState().moveInQueue(ids.teaRun, 'top').ok).toBe(true);
+      await tick(0);
+      page.hide();
+      writeGate.open();
+      writeGate = undefined;
+      await tick(30);
+      const mine = store.getState().data;
+      const { editRoutine } = await import('@/domain/run');
+      const other = editRoutine(await onDisk(), ids.hands, { kind: 'addStep', text: 'Compare' }, { now: '2026-11-28T12:00:00.000Z', id: () => 'other-page-step' });
+      expect(other.ok).toBe(true);
+      const { nodeDb } = await import('./nodeDb');
+      const { saveChanges } = await import('./repository');
+      const db = nodeDb(env.state.dbPath);
+      await saveChanges(db, { upsertRoutines: [other.data.routines[ids.hands]] } as never);
+      db.close();
+      page.show();
+      await tick(100);
+      expect(store.getState().storage).toEqual(READY);
+      expect(store.getState().data.runs).toEqual(mine.runs);
+      expect((await rowsOf(store.getState().data)).slice(0, 2)).toEqual(['Make tea: Boil the water', 'Buy milk (task): Buy milk']);
+      expect((await rowsOf(store.getState().data)).at(-1)).toBe('Water the plants (task): Water the plants');
+      expect((store.getState().data.routines[ids.hands].items as { id: string }[]).map((i) => i.id)).toContain('other-page-step');
+      expect(await onDisk()).toEqual(store.getState().data);
+      expect((await reload()).getState().data).toEqual(store.getState().data);
+    });
+
+    it('export → import: tasks, the pushed run, the pushed part and the order go out and come back exactly', async () => {
+      fakeLocks();
+      let store = await load();
+      await build(store);
+      await tick(30);
+      const { toBackup } = await import('@/domain/backup');
+      const { previewImport, confirmImport } = await import('@/store/importBackup');
+      const json = toBackup(store.getState().data);
+      const exported = JSON.parse(json).data;
+      expect(await rowsOf(exported)).toEqual(AS_BUILT);
+      expect(confirmImport(previewImport(JSON.stringify({ ...JSON.parse(json), data: { ...exported, runs: {}, routines: {} } }))).ok).toBe(true);
+      await tick(30);
+      expect(await rowsOf(await onDisk())).toEqual([]);
+      expect(confirmImport(previewImport(json)).ok).toBe(true);
+      await tick(30);
+      store = await reload();
+      expect(store.getState().data).toEqual(exported);
+      expect(await rowsOf(await onDisk())).toEqual(AS_BUILT);
       expect(JSON.parse(toBackup(store.getState().data)).data).toEqual(exported);
     });
   });

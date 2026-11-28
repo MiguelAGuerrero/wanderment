@@ -172,7 +172,7 @@ for (const size of [
       await expect(s.getByTestId('go-lib-step')).toHaveText(['Put {material} out of sight', 'Write down everything you can recall of it', /^Check and mend/]);
       await expect(s.getByTestId('go-lib-with')).toHaveText(['with what I recalled as work', 'with {material} as standard', 'with from memory, with it out of sight again as rule']);
       // Read-only: no grips, menus or Add row — the only controls are the handle, Copy and Close.
-      await expect(s.getByRole('button')).toHaveText(['', 'Copy', 'Close']);
+      await expect(s.getByRole('button')).toHaveText(['', 'Copy', 'Queue', 'Close']); // (P-117, rewritten: was ['', 'Copy', 'Close'] — ↑ Queue on a library row's preview, between Copy and Close.)
       await expect(s.getByTestId('go-lib-copy')).toHaveAccessibleName('Copy Recall before you look');
       const copyBox = (await s.getByTestId('go-lib-copy').boundingBox())!;
       const closeBox = (await s.getByTestId('go-lib-close').boundingBox())!;

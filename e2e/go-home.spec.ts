@@ -35,7 +35,9 @@ test('J01-a (P-96; was: the New tile and the prompt): first open, nothing yet â€
   await expect(h.tiles).toHaveCount(0);
   await expect(h.newBtn).toBeVisible();
   await expect(h.newBtn).toHaveAccessibleName('New');
-  await expect(h.screen.getByRole('textbox')).toHaveCount(0);
+  // (P-117, rewritten: was toHaveCount(0) â€” the owner's "Field at queue's end": the one field is "Add to the queue", and it is not focused for you.)
+  await expect(h.screen.getByRole('textbox')).toHaveCount(1);
+  await expect(h.screen.getByRole('textbox', { name: 'Add to the queue', exact: true })).not.toBeFocused();
   await expect(page.getByTestId('go-resume')).toHaveCount(0);
   await expect(h.notice).toHaveCount(0);
 });

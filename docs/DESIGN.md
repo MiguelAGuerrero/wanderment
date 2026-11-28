@@ -331,7 +331,7 @@ paused** — nothing else: Plan is a view, not a state, and "planning" is never 
   paused or waiting — is a row, coloured like its note — the name, where it is ("at <step>": the step at the deepest
   level the run is in, its values in place, inverted), below its first level **where it sits** (a short path, "Practise
   drawing › Hand studies"; past three levels the first and the last two), and the pause note or what it waits for —
-  in **one ordered list, no sections and no headings** *(was P-97: Ongoing and Finishing)*. The **top row** is what the
+  in **one ordered list, no sections** *(was P-97: Ongoing and Finishing; P-117: headed **Up next** — see **The work queue**)*. The **top row** is what the
   filled **Resume <step>** at the bottom resumes *(F-2: spoken "Resume <step>, in <routine>"; while another run is
   running it is unavailable, with one line above it, "“<name>” is running. Pause it first.")*. *(F-1/F-3, the owner:
   "Step into the first step")* A row resting on a call it has not stepped into reads the call's first step, and its
@@ -370,6 +370,28 @@ paused** — nothing else: Plan is a view, not a state, and "planning" is never 
   each** · **Pick one now**) — its two answers outlined under the question, none filled, no Continue. Under Learn it, an empty
   answer about parts or topics leaves Practise or Study out. Find out's question and Decide's decision are what was typed:
   the steps say "it", and they are never asked when run (Find out's leads go to "Find out more", a copy of the template).
+- **The work queue** *(built, P-117; the owner, 2026-11-28: "there's no queue yet" — "Next step of anything", "Field at
+  queue's end", "\"Up next\" heading"; "allow for one-off tasks"; "we only queue up only the leafs")*: home's list has the
+  heading **Up next**; the **first row not waiting** carries a small **Next** (in words, filled in ink — "Last ran" is
+  outlined) and is what the filled button at the bottom does (a run waiting is never next; with every row waiting, the top
+  row's Resume as before). **↑ Queue** (the up mark and "Queue") puts the step that would be done next — the **depth-first
+  leaf**, into calls and steps broken down — on the queue with its path: on a My routines row's ··· (after Start), Plan's
+  routine ··· (read-only, as Copy… and Start over are), a call row's ··· in read-only Plan (the routine it calls — its
+  only item there), a library preview (a method: copied with what it calls and queued, one write, one Undo; a name
+  already theirs: theirs; not a template, whose Copy… asks a name first) and each part in the tree view (the runner's
+  panel and a tile's In any order…). A routine with nothing going gets a **paused run at the end** — no status (it is not
+  the run the app is on, and nothing that runs stops) and not touched (no "Last ran"); its row reads its leaf. Pushed again:
+  "“X” is already in Up next", nothing written. Each push is said ("Added “X” to Up next") with Undo. **A part pushed is a
+  row of its own** (`queued: [{ part, queue }]` on its run): "<part> · at <its leaf>", its path, Resume (taken up there,
+  then the runner), Plan, ··· (the moves, **Take off Up next** — only the row: the run and the part stay as they were,
+  with Undo); taken up, by any way, its own row goes (the run's row carries it); one ended or no longer in the run's
+  blocks is not shown; a `queued` this version cannot read is kept and never written. Rows of parts and runs move
+  together (one renumbering, one Undo). The list ends with the **Add to the queue** field ("Add a task"): Return adds a
+  **one-off task** — the typed words, belonging to no routine (stored as an unnamed routine with `task: true` and one step
+  of those words, and a run of it with no status, at the end: an older build shows it as a row "at <words>" and finishes
+  it with its runner's Done). A task's row: its words, **✓ Done** ("Done: “X”", with Undo — not a run's final finish),
+  its grip and ··· (the moves, a line, **Edit words** — a sheet with Keep — and **Remove**, red, with Undo). Never on My
+  routines; no Resume or Plan. A task next makes the filled button **Done <words>**.
 - **My routines** *(built, P-97; route `/go/routines`)*: every named routine that is not removed, **A–Z** by
   letter alone (case and accents never move a name: "apple pie" before "Apply…", "Éclair" with the E's), under
   **letter headings** (a name starting with anything else, "#"). The top is context: **⌂ Home**, the one way out,

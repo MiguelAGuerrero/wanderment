@@ -165,7 +165,7 @@ for (const size of [
       const menu = await arrived(page, 'go-routine-menu');
       await expect(menu).toHaveRole('menu');
       // (P-98, rewritten: and Copy…, before the line.)
-      await expect(menuItems(menu)).toHaveText(['Start', 'Plan', 'Tags…', 'Copy…', 'Remove']);
+      await expect(menuItems(menu)).toHaveText(['Start', 'Queue', 'Plan', 'Tags…', 'Copy…', 'Remove']); // (P-117, rewritten: was without 'Queue' — ↑ Queue after Start.)
       await expect(menu.getByRole('separator')).toHaveCount(1);
       await expect(menuItems(menu).last()).toHaveAttribute('data-danger', 'true');
       await expectNoSeriousViolations(page);
@@ -176,7 +176,7 @@ for (const size of [
       await expect(routines(page).screen).toBeVisible();
       await r.more('apple pie').click();
       // (P-98, rewritten: and Copy….)
-      await expect(menuItems(await arrived(page, 'go-routine-menu'))).toHaveText(['Resume', 'Plan', 'Tags…', 'Copy…']);
+      await expect(menuItems(await arrived(page, 'go-routine-menu'))).toHaveText(['Resume', 'Queue', 'Plan', 'Tags…', 'Copy…']); // (P-117, rewritten: was without 'Queue' — ↑ Queue after Resume; pressed here it says the run is already in Up next.)
       await page.keyboard.press('Escape');
       // Another routine: its Start is unavailable while that one runs (one thing at a time).
       await r.more('zine issue').click();
@@ -289,7 +289,7 @@ test.describe('home shows only what is in motion', () => {
       await page.goBack();
       const h = home(page);
       // (P-100, rewritten: was the headings Ongoing and Finishing, draw under the first and acme, gesture under the second — one list, by when each was started.)
-      await expect(h.headings).toHaveCount(0);
+      await expect(h.headings).toHaveText(['Up next']); // (P-117, rewritten: was toHaveCount(0) — the owner's "\"Up next\" heading", over the one list.)
       expect(await h.tiles.evaluateAll((els) => els.map((e) => `${e.getAttribute('data-routine')} ${e.getAttribute('data-state')}`))).toEqual(['draw paused', 'acme waiting', 'gesture running']);
       await expect(h.tiles).toHaveCount(3);
       for (const idle of ['apple pie', 'zine issue', 'Éclair practice']) await expect(tile(page, idle)).toHaveCount(0);
@@ -332,11 +332,11 @@ test.describe('home shows only what is in motion', () => {
     const h = home(page);
     await expect(h.notice).toContainText('Done with Make tea');
     await expect(tile(page, 'Make tea')).toHaveCount(0);
-    await expect(h.headings).toHaveCount(0); // (P-100, rewritten: was toHaveText(['Finishing']).)
+    await expect(h.headings).toHaveText(['Up next']); // (P-100, rewritten: was toHaveText(['Finishing']).) (P-117, rewritten: was toHaveCount(0) — the "Up next" heading.)
     expect(await h.tiles.evaluateAll((els) => els.map((e) => e.getAttribute('data-routine')))).toEqual(['outer', 'count']); // (P-100, rewritten: was the Finishing group's tiles.)
     await saved(page);
     await page.reload();
-    await expect(home(page).headings).toHaveCount(0); // (P-100, rewritten: was toHaveText(['Finishing']).)
+    await expect(home(page).headings).toHaveText(['Up next']); // (P-100, rewritten: was toHaveText(['Finishing']).) (P-117, rewritten: was toHaveCount(0) — the "Up next" heading.)
     await expect(home(page).tiles).toHaveCount(2);
   });
 
@@ -345,11 +345,11 @@ test.describe('home shows only what is in motion', () => {
     const h = home(page);
     await expect(h.screen.getByTestId('go-home-empty')).toHaveText('Your routines will be here.');
     await expect(h.routinesBtn).toHaveCount(0);
-    await expect(h.headings).toHaveCount(0);
+    await expect(h.headings).toHaveText(['Up next']); // (P-117, rewritten: was toHaveCount(0) — the "Up next" heading, over an empty list.)
     await startGo(page, [], 'home', SHELF);
     await expect(h.idle).toHaveText('Nothing going.');
     await expect(h.screen.getByTestId('go-home-empty')).toHaveCount(0);
-    await expect(h.headings).toHaveCount(0);
+    await expect(h.headings).toHaveText(['Up next']); // (P-117, rewritten: was toHaveCount(0) — the "Up next" heading, over an empty list.)
     // Its actions: My routines, + New (and ⚙, the screen's own).
     await expect(h.screen.getByRole('button')).toHaveText(['', 'My routines', 'New']);
     await expectRules(h.screen, []);

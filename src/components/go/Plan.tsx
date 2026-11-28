@@ -136,7 +136,7 @@ export const LOCKED_DRAFT = 'Unsaved changes from a newer version of the app are
 /** P-115: read-only Plan's Places sheet opens them; they change in Edit. */
 export const PLACES_IN_EDIT = 'Change these in Edit';
 
-type Open = { conflict: string[] } | { row: string } | { reorder: string } | { divider: string } | { routine: true } | { gives: string } | { removing: string } | { restart: true } | { removeRoutine: true } | { tags: true } | { addRoutine: true } | { addEach: true } | { kept: string } | { bind: string; input: string } | { inputs: string } | { copy: true } | { places: true; at?: string };
+type Open = { conflict: string[] } | { row: string } | { reorder: string } | { divider: string } | { routine: true } | { gives: string } | { removing: string } | { restart: true } | { removeRoutine: true } | { tags: true } | { addRoutine: true } | { addEach: true } | { kept: string } | { bind: string; input: string } | { inputs: string } | { copy: true } | { places: true; at?: string } | { callQueue: string };
 
 export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId?: string; routineId?: string; inSeq?: string; fromRun?: boolean; fromList?: boolean; at?: string }) {
   const saved = useStore((s) => s.data);
@@ -1066,8 +1066,38 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
         if (edit(v.routineId, { kind: 'tags', tags: next }).ok) close();
       }}
     />
+  ) : menu && 'callQueue' in menu && rowAt(menu.callQueue)?.ref ? (
+    // P-117: read-only, a call row's ··· — ↑ Queue: the routine it calls, its next step on home's queue (never an edit).
+    <Menu anchor={() => mores[menu.callQueue]} label={rowAt(menu.callQueue)!.words} onClose={close} testID="go-plan-call-menu" fallback={title}>
+      <MenuItem
+        label="Queue"
+        mark="up"
+        spoken={`Queue ${rowAt(menu.callQueue)!.words}`}
+        testID="go-plan-call-queue"
+        onPress={() => {
+          const ref = rowAt(menu.callQueue)!.ref!;
+          close();
+          useStore.getState().queueRoutine(ref);
+        }}
+      />
+    </Menu>
   ) : menu && 'routine' in menu ? (
     <Menu anchor={() => mores['']} label={v.name} onClose={close} testID="go-plan-routine" fallback={title}>
+      {/* P-117 ("Next step of anything"; P-115: never needs Edit): its next step on home's queue — read-only Plan's, as Copy…
+          and Start over are (it changes nothing in a draft). */}
+      {!editing && !sub && v.named && !!saved.routines[v.routineId] && ((saved.routines[v.routineId].items as unknown[] | undefined)?.length ?? 0) > 0 && (
+        <MenuItem
+          label="Queue"
+          mark="up"
+          spoken={`Queue ${v.name}`}
+          testID="go-plan-queue-item"
+          onPress={() => {
+            close();
+            // (Its Plan becomes its run's — the route follows — so the notice goes with it.)
+            useStore.getState().queueRoutine(v.routineId, !v.runId);
+          }}
+        />
+      )}
       {/* P-101 (ruling 6): the last Plan edit's Undo lives here (Plan's edits give no notice). */}
       {can && quietEdit && (
         <MenuItem
@@ -1422,6 +1452,10 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
                           {!!row.each?.kept && keptRows(row)}
                         </View>
                       </View>
+                      {/* P-117: read-only, a call row's ··· holds ↑ Queue alone (the routine it calls; not one removed). */}
+                      {!editing && !!row.call && !row.call.removed && !!row.ref && (
+                        <Btn ref={moreRef(key)} kind="plain" mark="more" spoken={`More for ${row.words}`} onPress={() => setMenu({ callQueue: key })} dataSet={{ more: key }} style={styles.sq} testID="go-plan-call-more" />
+                      )}
                       {/* P-115: read-only, a row has no ··· (its menu is all edits). */}
                       {editing && (
                         <Btn

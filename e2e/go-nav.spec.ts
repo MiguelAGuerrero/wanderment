@@ -150,7 +150,9 @@ test.describe('home', () => {
     const h = home(page);
     await expect(h.screen.getByText('Nothing running', { exact: true })).toHaveCount(0);
     await expect(h.screen.getByText('Running', { exact: true })).toHaveCount(0);
-    await expect(h.screen.getByRole('textbox')).toHaveCount(0);
+    // (P-117, rewritten: was toHaveCount(0) — still no prompt; the one field is the queue's own, "Add to the queue", at the list's end.)
+    await expect(h.screen.getByRole('textbox')).toHaveCount(1);
+    await expect(h.screen.getByRole('textbox', { name: 'Add to the queue', exact: true })).toBeVisible();
     await expect(h.title).toHaveText('Home');
     const gear = h.screen.getByTestId('go-settings-btn');
     expect((await gear.boundingBox())!.y).toBeLessThan(80);

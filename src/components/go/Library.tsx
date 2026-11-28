@@ -105,7 +105,8 @@ function PreviewLine({ r }: { r: PreviewRow }) {
  * The preview sheet. `mode` 'copy' (My routines): Copy, Copy… or Open yours; 'add' (Plan's "@" and Add's "a routine"):
  * Copy and add. Nothing here is a button but the two at the foot.
  */
-export function LibrarySheet({ row, mode, onCopy, onOpenYours, onClose, fallback }: { row: LibraryRow; mode: 'copy' | 'add'; onCopy: () => void; onOpenYours?: () => void; onClose: () => void; fallback: { current: unknown } }) {
+/** P-117: `onQueue` — ↑ Queue (My routines' library): the method copied (or theirs by its name) and its next step put on home's queue. */
+export function LibrarySheet({ row, mode, onCopy, onOpenYours, onQueue, onClose, fallback }: { row: LibraryRow; mode: 'copy' | 'add'; onCopy: () => void; onOpenYours?: () => void; onQueue?: () => void; onClose: () => void; fallback: { current: unknown } }) {
   const steps = libraryPreview(row.id);
   const sig = librarySignature(row);
   const yours = mode === 'copy' && !!row.yours;
@@ -122,6 +123,8 @@ export function LibrarySheet({ row, mode, onCopy, onOpenYours, onClose, fallback
       foot={
         <>
           <Btn kind="filled" label={label} spoken={spoken} onPress={yours ? onOpenYours : onCopy} size={18} testID="go-lib-copy" />
+          {/* (P-117: not for a template that asks its name first — Copy… is its way in.) */}
+          {mode === 'copy' && onQueue && (yours || !row.template) && <Btn mark="up" label="Queue" spoken={`Queue ${row.spoken}`} onPress={onQueue} testID="go-lib-queue" />}
           <Btn label="Close" onPress={onClose} testID="go-lib-close" />
         </>
       }>

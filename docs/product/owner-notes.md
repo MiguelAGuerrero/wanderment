@@ -18,6 +18,26 @@ Led to: <P-## / brief B-## / nothing yet>
 
 ---
 
+## 2026-11-28 — The composer's buttons don't work; a step wizard, not a list in a drawer; drawers everywhere
+"So none of the composer buttons work, and I didn't anticipate it being a drop down, a list. I actually
+thought like a step wizard of sorts. And it's in a nav drawer, and I don't think that's appropriate. In
+fact, a lot of the apps seem to be using navigation drawers. I mean, like, drawers instead of, like,
+dialogues or whole page pop-ups. Instead, that needs to be assessed for UI best practices."
+Interpretation (ours): a live bug (the composer's buttons on the owner's iPhone) to reproduce and fix first;
+the composer should be a full-screen step wizard rather than a list in a bottom sheet; and every bottom
+sheet in the app is to be assessed against UI best practice (sheet vs dialog vs full page vs popover).
+Led to: a repro of the bug; the containers audit (.polish/product/ui-containers-audit.md); fixes to follow.
+
+Found: the New sheet's starts are disabled until something is typed, shown only by a dashed border, and
+the placeholder reads like typed text (no code error; the service worker ruled out). Answered in chat:
+- "Yes, build the wizard": New and the composer become one full-screen step wizard (✕, "New routine" and
+  progress on top; the question with the starts as full-width cards that always respond; one question
+  per screen with Back, Continue and Skip the rest; a review screen with "Open in Plan").
+- Progress: "Plain dots".
+- Also to full pages: the "A routine" picker, the library preview (a template's Copy… goes through the
+  wizard), and Places.
+Led to: P-118.
+
 ## 2026-11-28 — "There's no queue yet": push steps, one-off tasks, read as a queue
 "proceed. And I also noticed that there's no queue yet."
 Asked what was missing from Home as one queue (P-100), chose: push single steps, one-off tasks, and look

@@ -1,0 +1,1784 @@
+{
+  "home": {
+    "home": [
+      {
+        "name": "Make dinner",
+        "runId": "new-002",
+        "state": "paused",
+        "line": "at salt the water — a big pinch",
+        "path": [
+          "Make dinner",
+          "boil the pasta"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Weekly review",
+        "runId": "p94-007",
+        "state": "paused",
+        "line": "at Plan the week",
+        "path": [
+          "Weekly review"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Call the bank",
+        "runId": "p94-012",
+        "state": "waiting",
+        "line": "waiting for a call back · since Tuesday",
+        "path": [
+          "Call the bank"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Write the report",
+        "runId": "p94-017",
+        "state": "paused",
+        "line": "at Draft",
+        "path": [
+          "Write the report"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Learn Spanish",
+        "runId": "p94-023",
+        "state": "paused",
+        "line": "nothing next yet",
+        "path": [
+          "Learn Spanish"
+        ],
+        "action": "plan",
+        "current": false
+      },
+      {
+        "name": "Make tea",
+        "runId": "p94-032",
+        "state": "paused",
+        "line": "at Boil the water",
+        "path": [
+          "Make tea"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Feature loop",
+        "runId": "p96-008",
+        "state": "paused",
+        "line": "at Tap through",
+        "path": [
+          "Feature loop",
+          "Try it"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Scales",
+        "runId": "p96-012",
+        "state": "paused",
+        "line": "at Play the scale",
+        "path": [
+          "Scales"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Move house",
+        "runId": "p96-022",
+        "state": "paused",
+        "line": "at Box the pans",
+        "path": [
+          "Move house",
+          "Pack",
+          "Kitchen"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Garden",
+        "runId": "p96-026",
+        "state": "paused",
+        "line": "at Weed",
+        "path": [
+          "Garden"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Return the parcel",
+        "runId": "p96-031",
+        "state": "waiting",
+        "line": "waiting for the courier · since Thursday",
+        "path": [
+          "Return the parcel"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Learn guitar",
+        "runId": "p96-034",
+        "state": "paused",
+        "line": "nothing next yet",
+        "path": [
+          "Learn guitar"
+        ],
+        "action": "plan",
+        "current": false
+      },
+      {
+        "name": "Read a chapter",
+        "runId": "p96-050",
+        "state": "paused",
+        "line": "at Read",
+        "path": [
+          "Read a chapter"
+        ],
+        "action": "resume",
+        "current": true
+      },
+      {
+        "name": "Draw every day",
+        "runId": "p97-004",
+        "state": "paused",
+        "line": "at Draw hands for ten minutes",
+        "path": [
+          "Draw every day"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Improve my workout routine",
+        "runId": "p98-011",
+        "state": "paused",
+        "line": "at Note what I found",
+        "path": [
+          "Improve my workout routine",
+          "Research"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "practise piano",
+        "runId": "p97-011",
+        "state": "paused",
+        "line": "at Arpeggios",
+        "path": [
+          "practise piano",
+          "Drill"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Weekend plan",
+        "runId": "p98-012",
+        "state": "paused",
+        "line": "at Old helper (removed)",
+        "path": [
+          "Weekend plan"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Zine issue",
+        "runId": "p97-015",
+        "state": "paused",
+        "line": "at Write a page",
+        "path": [
+          "Zine issue"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Product design",
+        "runId": "p109-006",
+        "state": "paused",
+        "line": "at Work in https://www.notion.so/team/Product-design-1a2b3c",
+        "path": [
+          "Product design"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Drawing practice",
+        "runId": "p107-008",
+        "state": "paused",
+        "line": "at Draw the dancer, big shapes first",
+        "path": [
+          "Drawing practice",
+          "For each photo",
+          "Sketch"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Become a better drawer",
+        "runId": "p108-012",
+        "state": "paused",
+        "line": "at Draw with guidelines",
+        "path": [
+          "Become a better drawer"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Try ways",
+        "runId": "p108-013",
+        "state": "paused",
+        "line": "at Note how Draw with guidelines: proportions held, slower went",
+        "path": [
+          "Try ways",
+          "For each way"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Iterate on the app",
+        "runId": "p110-009",
+        "state": "paused",
+        "line": "at Envision how I’d expect {feature} to work",
+        "path": [
+          "Iterate on the app"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Write the post",
+        "runId": "p110-014",
+        "state": "paused",
+        "line": "at Choose a subject",
+        "path": [
+          "Write the post"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Plan my day",
+        "runId": "p100-005",
+        "state": "paused",
+        "line": "at Pick three things",
+        "path": [
+          "Plan my day"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Apply to Acme",
+        "runId": "p100-009",
+        "state": "waiting",
+        "line": "waiting for a reply from Acme · since today",
+        "path": [
+          "Apply to Acme"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Better drawer",
+        "runId": "p100-016",
+        "state": "paused",
+        "line": "at Gesture practice",
+        "path": [
+          "Better drawer",
+          "Get better at hands"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Get better at hands",
+        "runId": "p99-006",
+        "state": "paused",
+        "line": "Gesture practice · at Draw 10 feet, 30 s each",
+        "path": [
+          "Get better at hands",
+          "In any order",
+          "Gesture practice"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Draw a piece",
+        "runId": "p99-007",
+        "state": "paused",
+        "line": "Thumbnail · at Thumbnail",
+        "path": [
+          "Draw a piece",
+          "In any order"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Morning pages",
+        "runId": "p115-012",
+        "state": "paused",
+        "line": "at Write three pages",
+        "path": [
+          "Morning pages"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Research a question",
+        "runId": "p113-012",
+        "state": "paused",
+        "line": "at Find what bears on {question}",
+        "path": [
+          "Research a question",
+          "lead: What doses were studied?",
+          "lead: What dose sizes?"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Buy milk",
+        "runId": "p117-milk-run",
+        "state": "paused",
+        "line": "at Buy milk",
+        "path": [
+          "Buy milk"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Return the library books",
+        "runId": "p117-books-run",
+        "state": "paused",
+        "line": "at Return the library books",
+        "path": [
+          "Return the library books"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Research",
+        "runId": "p117-pushed",
+        "state": "paused",
+        "line": "at Look into {concerns}",
+        "path": [
+          "Research"
+        ],
+        "action": "resume",
+        "current": false
+      }
+    ],
+    "routines": [
+      "apple pie",
+      "Apply to Acme",
+      "Bake bread",
+      "Become a better drawer",
+      "Better drawer",
+      "Call the bank",
+      "Document Iteration",
+      "Draw a piece",
+      "Draw every day",
+      "Draw with guidelines",
+      "Drawing practice",
+      "Éclair practice",
+      "Écrire un poème",
+      "Errands",
+      "Evening pages",
+      "Feature loop",
+      "Garden",
+      "Get better at hands",
+      "Improve my workout routine",
+      "Iterate on the app",
+      "Learn guitar",
+      "Learn Spanish",
+      "Make dinner",
+      "Make tea",
+      "Morning pages",
+      "Move house",
+      "Pack for a trip",
+      "Ping",
+      "Plan my day",
+      "Pong",
+      "practise piano",
+      "Product design",
+      "Read a chapter",
+      "Research",
+      "Research a question",
+      "Return the parcel",
+      "Scales",
+      "Sketch",
+      "Sunday reset",
+      "Tidy the desk",
+      "Tidy the shed",
+      "Tidy up",
+      "Try ways",
+      "Water the plants",
+      "Weekend plan",
+      "Weekly review",
+      "Weekly shop",
+      "Write the post",
+      "Write the report",
+      "Zine issue"
+    ]
+  },
+  "moved": {
+    "home": [
+      {
+        "name": "Get better at hands",
+        "runId": "p99-006",
+        "state": "paused",
+        "line": "Gesture practice · at Draw 10 feet, 30 s each",
+        "path": [
+          "Get better at hands",
+          "In any order",
+          "Gesture practice"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Make dinner",
+        "runId": "new-002",
+        "state": "paused",
+        "line": "at salt the water — a big pinch",
+        "path": [
+          "Make dinner",
+          "boil the pasta"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Weekly review",
+        "runId": "p94-007",
+        "state": "paused",
+        "line": "at Plan the week",
+        "path": [
+          "Weekly review"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Call the bank",
+        "runId": "p94-012",
+        "state": "waiting",
+        "line": "waiting for a call back · since Tuesday",
+        "path": [
+          "Call the bank"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Write the report",
+        "runId": "p94-017",
+        "state": "paused",
+        "line": "at Draft",
+        "path": [
+          "Write the report"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Learn Spanish",
+        "runId": "p94-023",
+        "state": "paused",
+        "line": "nothing next yet",
+        "path": [
+          "Learn Spanish"
+        ],
+        "action": "plan",
+        "current": false
+      },
+      {
+        "name": "Make tea",
+        "runId": "p94-032",
+        "state": "paused",
+        "line": "at Boil the water",
+        "path": [
+          "Make tea"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Feature loop",
+        "runId": "p96-008",
+        "state": "paused",
+        "line": "at Tap through",
+        "path": [
+          "Feature loop",
+          "Try it"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Scales",
+        "runId": "p96-012",
+        "state": "paused",
+        "line": "at Play the scale",
+        "path": [
+          "Scales"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Move house",
+        "runId": "p96-022",
+        "state": "paused",
+        "line": "at Box the pans",
+        "path": [
+          "Move house",
+          "Pack",
+          "Kitchen"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Garden",
+        "runId": "p96-026",
+        "state": "paused",
+        "line": "at Weed",
+        "path": [
+          "Garden"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Return the parcel",
+        "runId": "p96-031",
+        "state": "waiting",
+        "line": "waiting for the courier · since Thursday",
+        "path": [
+          "Return the parcel"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Learn guitar",
+        "runId": "p96-034",
+        "state": "paused",
+        "line": "nothing next yet",
+        "path": [
+          "Learn guitar"
+        ],
+        "action": "plan",
+        "current": false
+      },
+      {
+        "name": "Read a chapter",
+        "runId": "p96-050",
+        "state": "paused",
+        "line": "at Read",
+        "path": [
+          "Read a chapter"
+        ],
+        "action": "resume",
+        "current": true
+      },
+      {
+        "name": "Draw every day",
+        "runId": "p97-004",
+        "state": "paused",
+        "line": "at Draw hands for ten minutes",
+        "path": [
+          "Draw every day"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Improve my workout routine",
+        "runId": "p98-011",
+        "state": "paused",
+        "line": "at Note what I found",
+        "path": [
+          "Improve my workout routine",
+          "Research"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "practise piano",
+        "runId": "p97-011",
+        "state": "paused",
+        "line": "at Arpeggios",
+        "path": [
+          "practise piano",
+          "Drill"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Weekend plan",
+        "runId": "p98-012",
+        "state": "paused",
+        "line": "at Old helper (removed)",
+        "path": [
+          "Weekend plan"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Zine issue",
+        "runId": "p97-015",
+        "state": "paused",
+        "line": "at Write a page",
+        "path": [
+          "Zine issue"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Product design",
+        "runId": "p109-006",
+        "state": "paused",
+        "line": "at Work in https://www.notion.so/team/Product-design-1a2b3c",
+        "path": [
+          "Product design"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Drawing practice",
+        "runId": "p107-008",
+        "state": "paused",
+        "line": "at Draw the dancer, big shapes first",
+        "path": [
+          "Drawing practice",
+          "For each photo",
+          "Sketch"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Become a better drawer",
+        "runId": "p108-012",
+        "state": "paused",
+        "line": "at Draw with guidelines",
+        "path": [
+          "Become a better drawer"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Try ways",
+        "runId": "p108-013",
+        "state": "paused",
+        "line": "at Note how Draw with guidelines: proportions held, slower went",
+        "path": [
+          "Try ways",
+          "For each way"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Iterate on the app",
+        "runId": "p110-009",
+        "state": "paused",
+        "line": "at Envision how I’d expect {feature} to work",
+        "path": [
+          "Iterate on the app"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Write the post",
+        "runId": "p110-014",
+        "state": "paused",
+        "line": "at Choose a subject",
+        "path": [
+          "Write the post"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Plan my day",
+        "runId": "p100-005",
+        "state": "paused",
+        "line": "at Pick three things",
+        "path": [
+          "Plan my day"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Apply to Acme",
+        "runId": "p100-009",
+        "state": "waiting",
+        "line": "waiting for a reply from Acme · since today",
+        "path": [
+          "Apply to Acme"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Better drawer",
+        "runId": "p100-016",
+        "state": "paused",
+        "line": "at Gesture practice",
+        "path": [
+          "Better drawer",
+          "Get better at hands"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Draw a piece",
+        "runId": "p99-007",
+        "state": "paused",
+        "line": "Thumbnail · at Thumbnail",
+        "path": [
+          "Draw a piece",
+          "In any order"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Morning pages",
+        "runId": "p115-012",
+        "state": "paused",
+        "line": "at Write three pages",
+        "path": [
+          "Morning pages"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Research a question",
+        "runId": "p113-012",
+        "state": "paused",
+        "line": "at Find what bears on {question}",
+        "path": [
+          "Research a question",
+          "lead: What doses were studied?",
+          "lead: What dose sizes?"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Buy milk",
+        "runId": "p117-milk-run",
+        "state": "paused",
+        "line": "at Buy milk",
+        "path": [
+          "Buy milk"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Return the library books",
+        "runId": "p117-books-run",
+        "state": "paused",
+        "line": "at Return the library books",
+        "path": [
+          "Return the library books"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Research",
+        "runId": "p117-pushed",
+        "state": "paused",
+        "line": "at Look into {concerns}",
+        "path": [
+          "Research"
+        ],
+        "action": "resume",
+        "current": false
+      }
+    ],
+    "routines": [
+      "apple pie",
+      "Apply to Acme",
+      "Bake bread",
+      "Become a better drawer",
+      "Better drawer",
+      "Call the bank",
+      "Document Iteration",
+      "Draw a piece",
+      "Draw every day",
+      "Draw with guidelines",
+      "Drawing practice",
+      "Éclair practice",
+      "Écrire un poème",
+      "Errands",
+      "Evening pages",
+      "Feature loop",
+      "Garden",
+      "Get better at hands",
+      "Improve my workout routine",
+      "Iterate on the app",
+      "Learn guitar",
+      "Learn Spanish",
+      "Make dinner",
+      "Make tea",
+      "Morning pages",
+      "Move house",
+      "Pack for a trip",
+      "Ping",
+      "Plan my day",
+      "Pong",
+      "practise piano",
+      "Product design",
+      "Read a chapter",
+      "Research",
+      "Research a question",
+      "Return the parcel",
+      "Scales",
+      "Sketch",
+      "Sunday reset",
+      "Tidy the desk",
+      "Tidy the shed",
+      "Tidy up",
+      "Try ways",
+      "Water the plants",
+      "Weekend plan",
+      "Weekly review",
+      "Weekly shop",
+      "Write the post",
+      "Write the report",
+      "Zine issue"
+    ]
+  },
+  "runnerMilk": {
+    "home": [
+      {
+        "name": "Get better at hands",
+        "runId": "p99-006",
+        "state": "paused",
+        "line": "Gesture practice · at Draw 10 feet, 30 s each",
+        "path": [
+          "Get better at hands",
+          "In any order",
+          "Gesture practice"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Make dinner",
+        "runId": "new-002",
+        "state": "paused",
+        "line": "at salt the water — a big pinch",
+        "path": [
+          "Make dinner",
+          "boil the pasta"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Weekly review",
+        "runId": "p94-007",
+        "state": "paused",
+        "line": "at Plan the week",
+        "path": [
+          "Weekly review"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Call the bank",
+        "runId": "p94-012",
+        "state": "waiting",
+        "line": "waiting for a call back · since Tuesday",
+        "path": [
+          "Call the bank"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Write the report",
+        "runId": "p94-017",
+        "state": "paused",
+        "line": "at Draft",
+        "path": [
+          "Write the report"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Learn Spanish",
+        "runId": "p94-023",
+        "state": "paused",
+        "line": "nothing next yet",
+        "path": [
+          "Learn Spanish"
+        ],
+        "action": "plan",
+        "current": false
+      },
+      {
+        "name": "Make tea",
+        "runId": "p94-032",
+        "state": "paused",
+        "line": "at Boil the water",
+        "path": [
+          "Make tea"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Feature loop",
+        "runId": "p96-008",
+        "state": "paused",
+        "line": "at Tap through",
+        "path": [
+          "Feature loop",
+          "Try it"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Scales",
+        "runId": "p96-012",
+        "state": "paused",
+        "line": "at Play the scale",
+        "path": [
+          "Scales"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Move house",
+        "runId": "p96-022",
+        "state": "paused",
+        "line": "at Box the pans",
+        "path": [
+          "Move house",
+          "Pack",
+          "Kitchen"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Garden",
+        "runId": "p96-026",
+        "state": "paused",
+        "line": "at Weed",
+        "path": [
+          "Garden"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Return the parcel",
+        "runId": "p96-031",
+        "state": "waiting",
+        "line": "waiting for the courier · since Thursday",
+        "path": [
+          "Return the parcel"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Learn guitar",
+        "runId": "p96-034",
+        "state": "paused",
+        "line": "nothing next yet",
+        "path": [
+          "Learn guitar"
+        ],
+        "action": "plan",
+        "current": false
+      },
+      {
+        "name": "Read a chapter",
+        "runId": "p96-050",
+        "state": "paused",
+        "line": "at Read",
+        "path": [
+          "Read a chapter"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Draw every day",
+        "runId": "p97-004",
+        "state": "paused",
+        "line": "at Draw hands for ten minutes",
+        "path": [
+          "Draw every day"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Improve my workout routine",
+        "runId": "p98-011",
+        "state": "paused",
+        "line": "at Note what I found",
+        "path": [
+          "Improve my workout routine",
+          "Research"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "practise piano",
+        "runId": "p97-011",
+        "state": "paused",
+        "line": "at Arpeggios",
+        "path": [
+          "practise piano",
+          "Drill"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Weekend plan",
+        "runId": "p98-012",
+        "state": "paused",
+        "line": "at Old helper (removed)",
+        "path": [
+          "Weekend plan"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Zine issue",
+        "runId": "p97-015",
+        "state": "paused",
+        "line": "at Write a page",
+        "path": [
+          "Zine issue"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Product design",
+        "runId": "p109-006",
+        "state": "paused",
+        "line": "at Work in https://www.notion.so/team/Product-design-1a2b3c",
+        "path": [
+          "Product design"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Drawing practice",
+        "runId": "p107-008",
+        "state": "paused",
+        "line": "at Draw the dancer, big shapes first",
+        "path": [
+          "Drawing practice",
+          "For each photo",
+          "Sketch"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Become a better drawer",
+        "runId": "p108-012",
+        "state": "paused",
+        "line": "at Draw with guidelines",
+        "path": [
+          "Become a better drawer"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Try ways",
+        "runId": "p108-013",
+        "state": "paused",
+        "line": "at Note how Draw with guidelines: proportions held, slower went",
+        "path": [
+          "Try ways",
+          "For each way"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Iterate on the app",
+        "runId": "p110-009",
+        "state": "paused",
+        "line": "at Envision how I’d expect {feature} to work",
+        "path": [
+          "Iterate on the app"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Write the post",
+        "runId": "p110-014",
+        "state": "paused",
+        "line": "at Choose a subject",
+        "path": [
+          "Write the post"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Plan my day",
+        "runId": "p100-005",
+        "state": "paused",
+        "line": "at Pick three things",
+        "path": [
+          "Plan my day"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Apply to Acme",
+        "runId": "p100-009",
+        "state": "waiting",
+        "line": "waiting for a reply from Acme · since today",
+        "path": [
+          "Apply to Acme"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Better drawer",
+        "runId": "p100-016",
+        "state": "paused",
+        "line": "at Gesture practice",
+        "path": [
+          "Better drawer",
+          "Get better at hands"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Draw a piece",
+        "runId": "p99-007",
+        "state": "paused",
+        "line": "Thumbnail · at Thumbnail",
+        "path": [
+          "Draw a piece",
+          "In any order"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Morning pages",
+        "runId": "p115-012",
+        "state": "paused",
+        "line": "at Write three pages",
+        "path": [
+          "Morning pages"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Research a question",
+        "runId": "p113-012",
+        "state": "paused",
+        "line": "at Find what bears on {question}",
+        "path": [
+          "Research a question",
+          "lead: What doses were studied?",
+          "lead: What dose sizes?"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Buy milk",
+        "runId": "p117-milk-run",
+        "state": "running",
+        "line": "at Buy milk",
+        "path": [
+          "Buy milk"
+        ],
+        "action": "resume",
+        "current": true
+      },
+      {
+        "name": "Return the library books",
+        "runId": "p117-books-run",
+        "state": "paused",
+        "line": "at Return the library books",
+        "path": [
+          "Return the library books"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Research",
+        "runId": "p117-pushed",
+        "state": "paused",
+        "line": "at Look into {concerns}",
+        "path": [
+          "Research"
+        ],
+        "action": "resume",
+        "current": false
+      }
+    ],
+    "routines": [
+      "apple pie",
+      "Apply to Acme",
+      "Bake bread",
+      "Become a better drawer",
+      "Better drawer",
+      "Call the bank",
+      "Document Iteration",
+      "Draw a piece",
+      "Draw every day",
+      "Draw with guidelines",
+      "Drawing practice",
+      "Éclair practice",
+      "Écrire un poème",
+      "Errands",
+      "Evening pages",
+      "Feature loop",
+      "Garden",
+      "Get better at hands",
+      "Improve my workout routine",
+      "Iterate on the app",
+      "Learn guitar",
+      "Learn Spanish",
+      "Make dinner",
+      "Make tea",
+      "Morning pages",
+      "Move house",
+      "Pack for a trip",
+      "Ping",
+      "Plan my day",
+      "Pong",
+      "practise piano",
+      "Product design",
+      "Read a chapter",
+      "Research",
+      "Research a question",
+      "Return the parcel",
+      "Scales",
+      "Sketch",
+      "Sunday reset",
+      "Tidy the desk",
+      "Tidy the shed",
+      "Tidy up",
+      "Try ways",
+      "Water the plants",
+      "Weekend plan",
+      "Weekly review",
+      "Weekly shop",
+      "Write the post",
+      "Write the report",
+      "Zine issue"
+    ],
+    "runner": {
+      "name": "Buy milk",
+      "level": "Buy milk",
+      "step": "step",
+      "words": "Buy milk",
+      "moves": {
+        "stepIn": false
+      },
+      "next": "done"
+    }
+  },
+  "milkDone": {
+    "home": [
+      {
+        "name": "Get better at hands",
+        "runId": "p99-006",
+        "state": "paused",
+        "line": "Gesture practice · at Draw 10 feet, 30 s each",
+        "path": [
+          "Get better at hands",
+          "In any order",
+          "Gesture practice"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Make dinner",
+        "runId": "new-002",
+        "state": "paused",
+        "line": "at salt the water — a big pinch",
+        "path": [
+          "Make dinner",
+          "boil the pasta"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Weekly review",
+        "runId": "p94-007",
+        "state": "paused",
+        "line": "at Plan the week",
+        "path": [
+          "Weekly review"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Call the bank",
+        "runId": "p94-012",
+        "state": "waiting",
+        "line": "waiting for a call back · since Tuesday",
+        "path": [
+          "Call the bank"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Write the report",
+        "runId": "p94-017",
+        "state": "paused",
+        "line": "at Draft",
+        "path": [
+          "Write the report"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Learn Spanish",
+        "runId": "p94-023",
+        "state": "paused",
+        "line": "nothing next yet",
+        "path": [
+          "Learn Spanish"
+        ],
+        "action": "plan",
+        "current": false
+      },
+      {
+        "name": "Make tea",
+        "runId": "p94-032",
+        "state": "paused",
+        "line": "at Boil the water",
+        "path": [
+          "Make tea"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Feature loop",
+        "runId": "p96-008",
+        "state": "paused",
+        "line": "at Tap through",
+        "path": [
+          "Feature loop",
+          "Try it"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Scales",
+        "runId": "p96-012",
+        "state": "paused",
+        "line": "at Play the scale",
+        "path": [
+          "Scales"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Move house",
+        "runId": "p96-022",
+        "state": "paused",
+        "line": "at Box the pans",
+        "path": [
+          "Move house",
+          "Pack",
+          "Kitchen"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Garden",
+        "runId": "p96-026",
+        "state": "paused",
+        "line": "at Weed",
+        "path": [
+          "Garden"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Return the parcel",
+        "runId": "p96-031",
+        "state": "waiting",
+        "line": "waiting for the courier · since Thursday",
+        "path": [
+          "Return the parcel"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Learn guitar",
+        "runId": "p96-034",
+        "state": "paused",
+        "line": "nothing next yet",
+        "path": [
+          "Learn guitar"
+        ],
+        "action": "plan",
+        "current": false
+      },
+      {
+        "name": "Read a chapter",
+        "runId": "p96-050",
+        "state": "paused",
+        "line": "at Read",
+        "path": [
+          "Read a chapter"
+        ],
+        "action": "resume",
+        "current": true
+      },
+      {
+        "name": "Draw every day",
+        "runId": "p97-004",
+        "state": "paused",
+        "line": "at Draw hands for ten minutes",
+        "path": [
+          "Draw every day"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Improve my workout routine",
+        "runId": "p98-011",
+        "state": "paused",
+        "line": "at Note what I found",
+        "path": [
+          "Improve my workout routine",
+          "Research"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "practise piano",
+        "runId": "p97-011",
+        "state": "paused",
+        "line": "at Arpeggios",
+        "path": [
+          "practise piano",
+          "Drill"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Weekend plan",
+        "runId": "p98-012",
+        "state": "paused",
+        "line": "at Old helper (removed)",
+        "path": [
+          "Weekend plan"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Zine issue",
+        "runId": "p97-015",
+        "state": "paused",
+        "line": "at Write a page",
+        "path": [
+          "Zine issue"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Product design",
+        "runId": "p109-006",
+        "state": "paused",
+        "line": "at Work in https://www.notion.so/team/Product-design-1a2b3c",
+        "path": [
+          "Product design"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Drawing practice",
+        "runId": "p107-008",
+        "state": "paused",
+        "line": "at Draw the dancer, big shapes first",
+        "path": [
+          "Drawing practice",
+          "For each photo",
+          "Sketch"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Become a better drawer",
+        "runId": "p108-012",
+        "state": "paused",
+        "line": "at Draw with guidelines",
+        "path": [
+          "Become a better drawer"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Try ways",
+        "runId": "p108-013",
+        "state": "paused",
+        "line": "at Note how Draw with guidelines: proportions held, slower went",
+        "path": [
+          "Try ways",
+          "For each way"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Iterate on the app",
+        "runId": "p110-009",
+        "state": "paused",
+        "line": "at Envision how I’d expect {feature} to work",
+        "path": [
+          "Iterate on the app"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Write the post",
+        "runId": "p110-014",
+        "state": "paused",
+        "line": "at Choose a subject",
+        "path": [
+          "Write the post"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Plan my day",
+        "runId": "p100-005",
+        "state": "paused",
+        "line": "at Pick three things",
+        "path": [
+          "Plan my day"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Apply to Acme",
+        "runId": "p100-009",
+        "state": "waiting",
+        "line": "waiting for a reply from Acme · since today",
+        "path": [
+          "Apply to Acme"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Better drawer",
+        "runId": "p100-016",
+        "state": "paused",
+        "line": "at Gesture practice",
+        "path": [
+          "Better drawer",
+          "Get better at hands"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Draw a piece",
+        "runId": "p99-007",
+        "state": "paused",
+        "line": "Thumbnail · at Thumbnail",
+        "path": [
+          "Draw a piece",
+          "In any order"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Morning pages",
+        "runId": "p115-012",
+        "state": "paused",
+        "line": "at Write three pages",
+        "path": [
+          "Morning pages"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Research a question",
+        "runId": "p113-012",
+        "state": "paused",
+        "line": "at Find what bears on {question}",
+        "path": [
+          "Research a question",
+          "lead: What doses were studied?",
+          "lead: What dose sizes?"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Return the library books",
+        "runId": "p117-books-run",
+        "state": "paused",
+        "line": "at Return the library books",
+        "path": [
+          "Return the library books"
+        ],
+        "action": "resume",
+        "current": false
+      },
+      {
+        "name": "Research",
+        "runId": "p117-pushed",
+        "state": "paused",
+        "line": "at Look into {concerns}",
+        "path": [
+          "Research"
+        ],
+        "action": "resume",
+        "current": false
+      }
+    ],
+    "routines": [
+      "apple pie",
+      "Apply to Acme",
+      "Bake bread",
+      "Become a better drawer",
+      "Better drawer",
+      "Call the bank",
+      "Document Iteration",
+      "Draw a piece",
+      "Draw every day",
+      "Draw with guidelines",
+      "Drawing practice",
+      "Éclair practice",
+      "Écrire un poème",
+      "Errands",
+      "Evening pages",
+      "Feature loop",
+      "Garden",
+      "Get better at hands",
+      "Improve my workout routine",
+      "Iterate on the app",
+      "Learn guitar",
+      "Learn Spanish",
+      "Make dinner",
+      "Make tea",
+      "Morning pages",
+      "Move house",
+      "Pack for a trip",
+      "Ping",
+      "Plan my day",
+      "Pong",
+      "practise piano",
+      "Product design",
+      "Read a chapter",
+      "Research",
+      "Research a question",
+      "Return the parcel",
+      "Scales",
+      "Sketch",
+      "Sunday reset",
+      "Tidy the desk",
+      "Tidy the shed",
+      "Tidy up",
+      "Try ways",
+      "Water the plants",
+      "Weekend plan",
+      "Weekly review",
+      "Weekly shop",
+      "Write the post",
+      "Write the report",
+      "Zine issue"
+    ]
+  },
+  "ids": {
+    "shop": "p117-001"
+  }
+}

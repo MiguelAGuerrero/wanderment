@@ -23,6 +23,12 @@
  * pause note or what it waits for. The top row is what the filled Resume at the bottom resumes. A run started goes
  * to the bottom; a run that finishes leaves the list. Rows move by their grip (a drag) and by their ··· (Move up,
  * Move down, To the top), each with Undo; the order is stored on the runs (`queueRuns`).
+ *
+ * P-117 (owner, 2026-11-28: "there's no queue yet"; "Next step of anything", "Field at queue's end", "\"Up next\"
+ * heading"): the list has the heading **Up next**; the first row not waiting is marked **Next** (the filled button at
+ * the bottom does it). A part of an In any order block pushed onto the queue is a row of its own (its Resume takes it
+ * up); a one-off task is a row with **Done** (and Undo) and its ··· (the moves, Edit words, Remove). The list ends with
+ * the **Add to the queue** field ("Add a task"): Return adds a task, the typed words, belonging to no routine.
  */
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -40,7 +46,7 @@ import { Mark } from './marks';
 import { Notice, useRunUndo } from './Notice';
 import { decideWhere, wentHome, whereDecided } from './session';
 import { G, hueOf, SP, TARGET } from './tokens';
-import { Btn, Confirm, focusOn, focusSoon, GoScreen, hard, HiddenH1, Menu, MenuItem, MenuSep, Sheet, T, TextRef, useKeys, ViewRef } from './ui';
+import { Btn, Confirm, Field, focusOn, focusSoon, GoScreen, hard, HiddenH1, InputRef, Menu, MenuItem, MenuSep, Sheet, T, TextRef, useKeys, ViewRef } from './ui';
 import { PartsList } from './Parts';
 import { PlacesSheet } from './Places';
 import { KeptSheet, Parts } from './Values';
@@ -71,6 +77,8 @@ export function GoHome() {
   /** P-100: the queue, top first. */
   const tiles = homeQueue(data);
   const top = tiles[0];
+  /** P-117: the row marked next — the first not waiting (else the top row): what the filled button does. */
+  const lead = tiles.find((t) => t.next) ?? top;
   /** P-97: there are routines to find on My routines (named, not removed). */
   const any = myRoutines(data).length > 0;
   // One thing at a time: while a run is running it is the only thing home lets you resume or start.
@@ -79,7 +87,10 @@ export function GoHome() {
   const now = leftOff(data);
   const runningId = now.kind === 'runner' ? now.runId : undefined;
   const running = !!runningId;
-  const busy = (t: Tile) => running && t.runId !== runningId && (t.action === 'resume' || t.action === 'start');
+  // (P-117: a task's Done runs nothing: it is never unavailable.)
+  const busy = (t: Tile) => running && !t.task && t.runId !== runningId && (t.action === 'resume' || t.action === 'start');
+  /** P-117: a row's own key (a run's row: its routine; a part's: run/part). */
+  const keyOf = (t: Tile) => t.row ?? t.routineId;
 
   /** A routine's Plan: its run's (the run is put in Plan first: one write), or — with no run — the routine's own. */
   const toPlan = (routineId: string, runId?: string) => {
@@ -90,16 +101,29 @@ export function GoHome() {
   const [naming, setNaming] = useState(false);
   /** P-101 amendment (ruling 9): a tile's ··· (its menu), then Start over asked. P-100: and its moves in the queue. */
   const [tileMenu, setTileMenu] = useState<Tile | null>(null);
-  const menuAt = tileMenu ? tiles.findIndex((t) => t.runId === tileMenu.runId) : -1;
+  const menuAt = tileMenu ? tiles.findIndex((t) => keyOf(t) === keyOf(tileMenu)) : -1;
   const move = (t: Tile, to: number | 'top') => {
-    if (t.runId) act().moveInQueue(t.runId, to);
+    if (t.runId) act().moveInQueue(t.runId, to, t.queuedPart);
+  };
+  /** P-117: a task's words being changed (its ··· Edit words). */
+  const [rewording, setRewording] = useState<Tile | null>(null);
+  /** P-117: the "Add to the queue" field. */
+  const [adding, setAdding] = useState('');
+  const addField = useRef<InputRef>(null);
+  const addTask = () => {
+    if (!adding.trim()) return;
+    if (act().addTask(adding).ok) setAdding('');
+  };
+  /** P-117: a task taken off — Done or Remove, each with its Undo; the focus stays on the list. */
+  const taskOff = (t: Tile, how: 'done' | 'remove') => {
+    if (t.runId && act().taskOff(t.runId, how).ok) focusOn(title);
   };
   /** P-100: a row dragged by its grip — which, how far the pointer has moved, and where the line showing the drop goes. */
   const [drag, setDrag] = useState<{ runId: string; line?: number } | null>(null);
-  /** Each row's box in the list (by run), and the rows as they were when the drag began. */
+  /** Each row's box in the list (by row: P-117, a run can have several), and the rows as they were when the drag began. */
   const boxes = useRef<Record<string, { y: number; h: number }>>({});
   const dragFrom = useRef<{ runId: string; spans: { runId: string; y: number; h: number }[] } | undefined>(undefined);
-  const spansNow = () => tiles.flatMap((t) => (t.runId && boxes.current[t.runId] ? [{ runId: t.runId, ...boxes.current[t.runId] }] : []));
+  const spansNow = () => tiles.flatMap((t) => (t.runId && boxes.current[keyOf(t)] ? [{ runId: keyOf(t), ...boxes.current[keyOf(t)] }] : []));
   /** How many rows a drag let go at `dy` crossed (negative: up), and where its line goes — by where they were when it began. */
   const dropOf = (runId: string, dy: number): { by: number; line?: number } | undefined => {
     const spans = dragFrom.current?.runId === runId ? dragFrom.current.spans : spansNow();
@@ -115,7 +139,7 @@ export function GoHome() {
     return { by: down - up, ...(up ? { line: spans[c - up].y - SP.s1 } : down ? { line: spans[c + down].y + spans[c + down].h + SP.s1 } : {}) };
   };
   const dropped = (t: Tile, dy: number | undefined) => {
-    const d = dy === undefined || !t.runId ? undefined : dropOf(t.runId, dy);
+    const d = dy === undefined || !t.runId ? undefined : dropOf(keyOf(t), dy);
     dragFrom.current = undefined;
     setDrag(null);
     // After the click the release makes (web): that click puts a shown notice away, and the move's own notice must stay.
@@ -142,6 +166,15 @@ export function GoHome() {
   /** A tile's own button: only now does anything start. Refused: nothing changes. */
   const choose = (t: Tile) => {
     const s = act();
+    // P-117: a task's way off is Done (the filled button's, when it is next).
+    if (t.task) return taskOff(t, 'done');
+    // P-117: a part's row — that part taken up, there, and resumed.
+    if (t.queuedPart !== undefined && t.runId && t.partLevel !== undefined) {
+      if (busyWith(t)) return;
+      if (!s.takeUpPart(t.runId, t.partLevel, t.queuedPart).ok) return;
+      if (s.resumeRun(t.runId).ok) router.push(`/go/run/${t.runId}`);
+      return;
+    }
     if (t.action === 'plan') return toPlan(t.routineId, t.runId);
     // Nothing to start yet (no steps): its Plan is where the first is added.
     if (t.empty) return toPlan(t.routineId);
@@ -152,6 +185,8 @@ export function GoHome() {
     router.push(`/go/run/${did.runId}`);
   };
 
+  /** (P-117: a part's Resume while another run is running — refused, said, as any Resume.) */
+  const busyWith = (t: Tile) => busy(t) && !act().resumeRun(t.runId!).ok;
   const can = useRunUndo();
   /** After Undo here: what came back (a run that had ended is running again: its runner; one in Plan: its Plan). */
   const undone = () => {
@@ -163,7 +198,7 @@ export function GoHome() {
     else focusOn(title);
   };
   useKeys(
-    focused && !naming && !tileMenu && !restarting && !ending && !placesOf && !keptOf && !partsOf,
+    focused && !naming && !tileMenu && !restarting && !ending && !placesOf && !keptOf && !partsOf && !rewording,
     {
       'mod+z': () => {
         if (!can) return;
@@ -196,6 +231,11 @@ export function GoHome() {
                 setPartsOf(null);
                 // Taken up, it is resumed there: the runner, at that part's place.
                 if (s.resumeRun(runId).ok) router.push(`/go/run/${runId}`);
+              }}
+              // P-117: a part's next step on the queue — its own row here; the sheet closes so the row is seen.
+              onQueue={(level, part) => {
+                const did = act().queuePart(partsOf.runId!, level, part);
+                if (did.ok || did.reason === 'queued') setPartsOf(null);
               }}
               testID="go-tile-tree"
             />
@@ -230,15 +270,41 @@ export function GoHome() {
               focusOn(title);
             }}
           />
+        ) : rewording?.runId ? (
+          <TaskWords tile={rewording} onClose={() => setRewording(null)} fallback={title} />
         ) : tileMenu ? (
           // P-102 audit F5 (was: a bottom sheet): the same small menu as Plan's, anchored to the tile's ···.
-          <Menu anchor={() => mores[tileMenu.routineId]} label={tileMenu.name} onClose={() => setTileMenu(null)} testID="go-tile-menu" fallback={title}>
+          <Menu anchor={() => mores[keyOf(tileMenu)]} label={tileMenu.queuedPart ? `${tileMenu.part} in ${tileMenu.name}` : tileMenu.name} onClose={() => setTileMenu(null)} testID="go-tile-menu" fallback={title}>
             {/* P-100: its moves in the queue — the way to reorder without a drag. Only those it can make. */}
             {menuAt > 0 && <MenuItem label="Move up" spoken={`Move up: ${tileMenu.name}`} testID="go-tile-up" onPress={() => { move(tileMenu, -1); setTileMenu(null); }} />}
             {menuAt >= 0 && menuAt < tiles.length - 1 && <MenuItem label="Move down" spoken={`Move down: ${tileMenu.name}`} testID="go-tile-down" onPress={() => { move(tileMenu, 1); setTileMenu(null); }} />}
             {menuAt > 1 && <MenuItem label="To the top" spoken={`To the top: ${tileMenu.name}`} testID="go-tile-top" onPress={() => { move(tileMenu, 'top'); setTileMenu(null); }} />}
+            {/* P-117: a task — its words, and Remove (with Undo). */}
+            {tileMenu.task && (
+              <>
+                {tiles.length > 1 && <MenuSep />}
+                <MenuItem label="Edit words" spoken={`Edit words: ${tileMenu.name}`} testID="go-task-edit" onPress={() => { setRewording(tileMenu); setTileMenu(null); }} />
+                <MenuItem label="Remove" spoken={`Remove ${tileMenu.name}`} danger testID="go-task-remove" onPress={() => { const t = tileMenu; setTileMenu(null); taskOff(t, 'remove'); }} />
+              </>
+            )}
+            {/* P-117: a part's row — taken off the queue (the run and the part stay as they are). */}
+            {tileMenu.queuedPart !== undefined && (
+              <>
+                {tiles.length > 1 && <MenuSep />}
+                <MenuItem
+                  label="Take off Up next"
+                  spoken={`Take ${tileMenu.part ?? ''} off Up next`}
+                  testID="go-part-off"
+                  onPress={() => {
+                    if (tileMenu.runId) act().unqueuePart(tileMenu.runId, tileMenu.queuedPart!);
+                    setTileMenu(null);
+                    focusOn(title);
+                  }}
+                />
+              </>
+            )}
             {/* P-99: a run inside an In any order block — where every part stands (a tap takes one up). */}
-            {!!tileMenu.runId && partsTree(data, tileMenu.runId).length > 0 && (
+            {!tileMenu.task && tileMenu.queuedPart === undefined && !!tileMenu.runId && partsTree(data, tileMenu.runId).length > 0 && (
               <MenuItem
                 label="In any order…"
                 spoken={`In any order: where every part of ${tileMenu.name} stands`}
@@ -249,8 +315,8 @@ export function GoHome() {
                 }}
               />
             )}
-            {tiles.length > 1 && tileMenu.state !== 'running' && <MenuSep />}
-            {tileMenu.state !== 'running' && (
+            {!tileMenu.task && tileMenu.queuedPart === undefined && tiles.length > 1 && tileMenu.state !== 'running' && <MenuSep />}
+            {!tileMenu.task && tileMenu.queuedPart === undefined && tileMenu.state !== 'running' && (
             <MenuItem
               label="Start over"
               spoken={`Start over: ${tileMenu.name}`}
@@ -262,7 +328,7 @@ export function GoHome() {
             />
             )}
 {/* P-103 audit F5: only a paused run is ended here — one resting on a wait is waited for, not put down. */}
-            {tileMenu.state === 'paused' && (
+            {!tileMenu.task && tileMenu.queuedPart === undefined && tileMenu.state === 'paused' && (
               <>
             <MenuSep />
                 <MenuItem
@@ -287,6 +353,10 @@ export function GoHome() {
         <Btn kind="plain" mark="gear" spoken="Settings" onPress={() => router.push('/go/settings')} style={styles.settings} testID="go-settings-btn" />
       </View>
       <ScrollView style={styles.flex} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" testID="go-tiles">
+        {/* P-117 (the owner's "\"Up next\" heading"): over the list. */}
+        <T bold size={18} role="heading" aria-level={2} accessibilityRole="header" testID="go-up-next">
+          Up next
+        </T>
         {/* P-103 (9; audit F-10): with no routines, one line says what will be here; + New, below, is its one action. */}
         {tiles.length === 0 && !any && (
           <View style={styles.empty}>
@@ -308,7 +378,7 @@ export function GoHome() {
           <View role="list" style={styles.queue} testID="go-queue">
             {tiles.map((t, i) => (
               <View
-                key={t.routineId}
+                key={keyOf(t)}
                 role="listitem"
                 // (F-2, audit F13: as Plan's rows — Alt+↑ / Alt+↓ while the focus is in a row moves it one place, never past an end.)
                 {...(WEB && tiles.length > 1 && t.runId && ({ onKeyDown: (e: { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; preventDefault: () => void }) => {
@@ -325,24 +395,24 @@ export function GoHome() {
                   });
                 } } as object))}
                 onLayout={(e) => {
-                  if (t.runId) boxes.current[t.runId] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height };
+                  if (t.runId) boxes.current[keyOf(t)] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height };
                 }}>
                 <TileBox
                   tile={t}
                   first={i === 0}
-                  dragging={drag?.runId === t.runId}
+                  dragging={drag?.runId === keyOf(t)}
                   grip={
                     tiles.length > 1 && columns > 1 && t.runId ? (
                       <Grip
                         ink
-                        words={t.name}
+                        words={t.queuedPart ? `${t.part} in ${t.name}` : t.name}
                         keys="Alt+ArrowUp Alt+ArrowDown"
                         testID="go-tile-grip"
                         style={styles.grip}
                         onStart={() => {
-                          dragFrom.current = { runId: t.runId!, spans: spansNow() };
+                          dragFrom.current = { runId: keyOf(t), spans: spansNow() };
                         }}
-                        onMove={(dy) => setDrag({ runId: t.runId!, line: dropOf(t.runId!, dy)?.line })}
+                        onMove={(dy) => setDrag({ runId: keyOf(t), line: dropOf(keyOf(t), dy)?.line })}
                         onDrop={(dy) => dropped(t, dy)}
                         onPress={() => setTileMenu(t)}
                       />
@@ -350,12 +420,12 @@ export function GoHome() {
                   }
                   onPress={() => choose(t)}
                   onPlan={() => toPlan(t.routineId, t.runId)}
-                  onMore={t.runId && (tiles.length > 1 || t.state !== 'running') ? () => setTileMenu(t) : undefined}
+                  onMore={t.runId && (tiles.length > 1 || t.state !== 'running' || t.task || t.queuedPart !== undefined) ? () => setTileMenu(t) : undefined}
                   moreRef={(el) => {
-                    mores[t.routineId] = el;
+                    mores[keyOf(t)] = el;
                   }}
                   unavailable={busy(t)}
-                  onPlaces={placesShown(data.routines[t.routineId]?.places).length > 0 ? () => setPlacesOf(t) : undefined}
+                  onPlaces={t.queuedPart === undefined && placesShown(data.routines[t.routineId]?.places).length > 0 ? () => setPlacesOf(t) : undefined}
                   onKept={(k) => setKeptOf(k)}
                 />
               </View>
@@ -363,6 +433,18 @@ export function GoHome() {
             {drag?.line !== undefined && <View style={[styles.dropLine, { top: drag.line - 2 }]} testID="go-queue-drop" pointerEvents="none" />}
           </View>
         )}
+        {/* P-117 ("Field at queue's end"): Return adds a one-off task — the typed words, belonging to no routine. */}
+        <Field
+          ref={addField}
+          value={adding}
+          onChangeText={setAdding}
+          placeholder="Add a task"
+          accessibilityLabel="Add to the queue"
+          onSubmitEditing={addTask}
+          keepFocus
+          returnKeyType="done"
+          testID="go-queue-add"
+        />
       </ScrollView>
       {/* Its own row, in the flow above the side doors: never over a tile (ruling 8). */}
       <Notice onUndone={undone} />
@@ -374,21 +456,21 @@ export function GoHome() {
         </View>
       </View>
       {/* P-100: the one filled button — the top row's way back in. */}
-      {top && (
+      {lead && (
         <View style={styles.resume}>
           {/* (F-2, audit F8: off while another run is running — said in one line, next to it.) */}
-          {busy(top) && (
+          {busy(lead) && (
             <T dim nativeID="go-resume-why" testID="go-resume-why">
               {offWhy(tiles.find((t) => t.runId === runningId)?.name)}
             </T>
           )}
           {/* (F-2, audit F7: the routine it resumes, said after its name — never shown: the row above says it.) */}
-          {!!resumeFor(top) && (
+          {!!resumeFor(lead) && (
             <T nativeID="go-resume-for" style={styles.unseen} testID="go-resume-for">
-              {resumeFor(top)}
+              {resumeFor(lead)}
             </T>
           )}
-          <Btn kind="filled" size={18} label={resumeLabel(top)} describedBy={[resumeFor(top) && 'go-resume-for', busy(top) && 'go-resume-why'].filter(Boolean).join(' ') || undefined} disabled={busy(top)} onPress={() => choose(top)} testID="go-resume" />
+          <Btn kind="filled" size={18} mark={lead.task ? 'check' : undefined} label={resumeLabel(lead)} describedBy={[resumeFor(lead) && 'go-resume-for', busy(lead) && 'go-resume-why'].filter(Boolean).join(' ') || undefined} disabled={busy(lead)} onPress={() => choose(lead)} testID="go-resume" />
         </View>
       )}
       </View>
@@ -401,6 +483,8 @@ export { NewSheet };
 
 /** P-100: what the filled Resume says — the top row's step (its values in place); on a wait, its routine (the wait's words are not a step to do); at the edge, its Plan. */
 export function resumeLabel(t: Tile): string {
+  // P-117: a task next — its Done (with Undo), by its words.
+  if (t.task) return `Done ${t.name}`;
   if (t.action === 'plan') return `Plan ${t.name}`;
   if (t.state === 'waiting') return `Resume ${t.name}`;
   const step = t.atParts ? partsText(t.atParts) : (t.at ?? '');
@@ -409,6 +493,7 @@ export function resumeLabel(t: Tile): string {
 
 /** F-2 (audit F7): what the filled Resume resumes, said after its name when its words are a step's ("In Make tea"); '' when they name it already. */
 export function resumeFor(t: Tile): string {
+  if (t.task) return '';
   const label = resumeLabel(t);
   return label === `Resume ${t.name}` || label === `Plan ${t.name}` ? '' : `In ${t.name}`;
 }
@@ -461,7 +546,9 @@ const RING_INK = WEB ? ({ outlineStyle: 'solid', outlineWidth: 2, outlineColor: 
 function TileBox({ tile, first, grip, dragging, onPress, onPlan, unavailable, onMore, moreRef, onPlaces, onKept }: TileProps) {
   const hue = hueOf(tile.hue);
   const l = tileLine(tile);
-  const where = shortPath(tile.path);
+  // (P-117: a task's line would only say its words again.)
+  const line = tile.task ? '' : l.line;
+  const where = tile.task ? '' : shortPath(tile.path);
   const color = G.ink;
   const going = tile.state !== 'idle';
   const body = (
@@ -470,6 +557,12 @@ function TileBox({ tile, first, grip, dragging, onPress, onPlan, unavailable, on
         <T ink bold size={18} style={styles.tileName}>
           {tile.name}
         </T>
+        {/* P-117: the row the filled button does — "Next", in words, filled in ink (Last ran is outlined: two marks, two looks). */}
+        {tile.next && (
+          <T bold style={styles.next} color={hue.c} testID="go-tile-next">
+            Next
+          </T>
+        )}
         {/* The run touched last: a small mark in words (not colour alone). P-110 (the owner: "last is relative … ambiguous"): "Last ran". */}
         {tile.current && going && (
           <T ink bold style={styles.last} testID="go-tile-last">
@@ -477,13 +570,13 @@ function TileBox({ tile, first, grip, dragging, onPress, onPlan, unavailable, on
           </T>
         )}
       </View>
-      {(!!l.line || !!l.mark) && (
+      {(!!line || (!tile.task && !!l.mark)) && (
         <View style={styles.tileLine}>
           {/* P-103 (10): ⧗ for waiting; a paused tile has no mark (❚❚ is the runner's Pause alone) — its Resume says it. */}
           {l.mark === 'wait' && <Mark name="wait" size={20} color={color} />}
-          {!!l.line && (
+          {!!line && (
             <T ink style={styles.tileName} testID="go-tile-line">
-              {l.parts ? <Parts parts={l.parts} ink={color} on={hue.c} /> : l.line}
+              {l.parts ? <Parts parts={l.parts} ink={color} on={hue.c} /> : line}
             </T>
           )}
         </View>
@@ -501,21 +594,25 @@ function TileBox({ tile, first, grip, dragging, onPress, onPlan, unavailable, on
     </>
   );
   // What its body's button says: the action and the name, then what the body shows.
-  const said = [l.spoken, tile.current && going ? 'Last ran' : '', l.line, where, l.reason].filter(Boolean).join(', ');
+  // (P-117: "Next" as "Last ran" is — in its button's name, after what the row shows; the group's name is what it is.)
+  const said = [l.spoken, tile.current && going ? 'Last ran' : '', line, where, l.reason, tile.next ? 'Next' : ''].filter(Boolean).join(', ');
+  // P-117: a task says it is one; a part's row, which part.
+  const says = tile.task ? `${tile.name}, a task` : [l.says, where].filter(Boolean).join(', ');
   return (
     <View
       style={[styles.tile, { backgroundColor: hue.c }, hard(6, hue.d), dragging && styles.tileDragging]}
       testID="go-tile"
       role="group"
-      aria-label={[l.says, where].filter(Boolean).join(', ')}
-      accessibilityLabel={[l.says, where].filter(Boolean).join(', ')}
-      {...{ dataSet: { state: tile.state, current: tile.current ? 'true' : 'false', routine: tile.routineId, run: tile.runId ?? '', first: first ? 'true' : 'false', dragging: dragging ? 'true' : 'false' } }}>
+      aria-label={says}
+      accessibilityLabel={says}
+      {...{ dataSet: { state: tile.state, current: tile.current ? 'true' : 'false', routine: tile.routineId, run: tile.runId ?? '', first: first ? 'true' : 'false', dragging: dragging ? 'true' : 'false', next: tile.next ? 'true' : 'false', task: tile.task ? 'true' : 'false', part: tile.queuedPart ?? '' } }}>
       <View style={styles.tileTop}>
       {grip}
       <View style={[styles.tileBody, going && unavailable && styles.tileOff]}>
         {body}
         {/* The body's own button, over it (the whole body is the target): its name is what it does and what the body shows. */}
-        {going && (
+        {/* (P-117: a task's body is its words; Done, below, is its way off.) */}
+        {going && !tile.task && (
           <Pressable
             onPress={onPress}
             disabled={unavailable}
@@ -532,18 +629,39 @@ function TileBox({ tile, first, grip, dragging, onPress, onPlan, unavailable, on
         {/* Nothing going: Start (none with no steps yet — Plan is where the first step is added). */}
         {!going && !tile.empty && <Btn ink kind="outline" disabled={unavailable} label={l.button} spoken={l.spoken} onPress={onPress} style={styles.tileBtn} />}
         {/* P-103 (4; audit F-3): a run's way back in, in words, where Start sits — its body still resumes too. */}
-        {going && tile.action === 'resume' && <Btn ink kind="outline" disabled={unavailable} label="Resume" spoken={l.spoken} onPress={onPress} style={styles.tileBtn} testID="go-tile-resume" />}
-        {tile.action !== 'plan' && <Btn ink kind="outline" label="Plan" spoken={`Plan ${tile.name}`} onPress={onPlan} style={going || tile.empty ? styles.tileBtn : styles.tilePlanBtn} />}
+        {/* P-117: a task's Done (with Undo) — no Resume, no Plan: it belongs to no routine. */}
+        {tile.task && <Btn ink kind="outline" mark="check" label="Done" spoken={`Done ${tile.name}`} onPress={onPress} style={styles.tileBtn} testID="go-task-done" />}
+        {!tile.task && going && tile.action === 'resume' && <Btn ink kind="outline" disabled={unavailable} label="Resume" spoken={tile.queuedPart ? `Resume ${tile.part} in ${tile.name}` : l.spoken} onPress={onPress} style={styles.tileBtn} testID="go-tile-resume" />}
+        {!tile.task && tile.action !== 'plan' && <Btn ink kind="outline" label="Plan" spoken={`Plan ${tile.name}`} onPress={onPlan} style={going || tile.empty ? styles.tileBtn : styles.tilePlanBtn} />}
         {/* P-109 (B-18; the UI audit: beside the name it broke the name in a half tile): one door, after Plan and before ···,
             only when the routine has places — a mark-only button about this routine alone. */}
         {onPlaces && <Btn ink kind="plain" mark="places" spoken={`Places for ${tile.name}`} onPress={onPlaces} testID="go-tile-places" />}
         {/* P-108 (B-16): + Add on each kept list, from home — no count. */}
-        {tile.kept?.map((k) => (
+        {!tile.task && tile.kept?.map((k) => (
           <Btn key={k.seq} ink kind="plain" mark="add" label={k.list} spoken={`Add to ${k.list} in ${tile.name}`} onPress={() => onKept?.(k)} testID="go-tile-kept-add" dataSet={{ list: k.list }} />
         ))}
-        {onMore && <Btn ref={moreRef} ink kind="plain" mark="more" spoken={`More for ${tile.name}`} onPress={onMore} testID="go-tile-more" />}
+        {onMore && <Btn ref={moreRef} ink kind="plain" mark="more" spoken={`More for ${tile.queuedPart ? `${tile.part} in ${tile.name}` : tile.name}`} onPress={onMore} testID="go-tile-more" />}
       </View>
     </View>
+  );
+}
+
+/** P-117: a task's ··· Edit words — its words in a field; Keep (filled) changes them, with an Undo; Close leaves them. */
+function TaskWords({ tile, onClose, fallback }: { tile: Tile; onClose: () => void; fallback: { current: unknown } }) {
+  const [words, setWords] = useState(tile.name);
+  const field = useRef<InputRef>(null);
+  useEffect(() => focusSoon(field), []);
+  const keep = () => {
+    if (!words.trim()) return;
+    if (words.trim() !== tile.name && tile.runId && !useStore.getState().editTask(tile.runId, words).ok) return;
+    onClose();
+  };
+  return (
+    <Sheet title="Edit words" onClose={onClose} testID="go-task-sheet" fallback={fallback}>
+      <Field ref={field} value={words} onChangeText={setWords} accessibilityLabel="The task’s words" onSubmitEditing={keep} testID="go-task-words" />
+      <Btn kind="filled" label="Keep" disabled={!words.trim()} onPress={keep} testID="go-task-keep" />
+      <Btn label="Close" onPress={onClose} testID="go-task-close" />
+    </Sheet>
   );
 }
 
@@ -567,6 +685,7 @@ const styles = StyleSheet.create({
   unseen: { display: 'none' },
   tileHead: { flexDirection: 'row', alignItems: 'flex-start', gap: SP.s1 },
   last: { borderWidth: 2, borderColor: G.ink, paddingHorizontal: SP.s1, lineHeight: 22 },
+  next: { backgroundColor: G.ink, paddingHorizontal: SP.s1, lineHeight: 22 },
   tileBody: { flex: 1, minWidth: 0, gap: SP.s1, minHeight: TARGET },
   tileOff: { opacity: 0.6 },
   tileName: { flex: 1, minWidth: 0 },

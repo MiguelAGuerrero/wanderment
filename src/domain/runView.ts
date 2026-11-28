@@ -5,7 +5,7 @@
  * undefined, and the screen goes home.
  */
 import { routineInWords } from './atPick';
-import { activePart, anyBlock, calledWith, inSelfCall, runPath, backUp, intoCall, lockedParts, Part, partsJoined, partsOf, partToTakeUp, advance, canCall, heldBy, ListRef, ownBlock, refsOf, slotOf, bindingOf, callIO, callWords, currentRun, eachGives, eachPlace, eachWords, Frame, isScopeSeq, readByEach, valuesAtLevel, isCall, isInputCopy, isLiveCall, isPlanning, isRemovedCall, owedBy, queueRuns, givenAhead, isRef, isRunning, isStep, isWait, Item, MAX_DEPTH, openRuns, outOf, place, Place, previous, readRoutine, readRun, RoutineEdit, routineBody, runVerb, RunState, Said, scopeLevel, Seq, stepOutOwes, Verb, view, valuesInPlay, visibleValue, wordsOf } from './run';
+import { activePart, anyBlock, calledWith, inSelfCall, runPath, backUp, intoCall, lockedParts, Part, partsJoined, partsOf, partToTakeUp, advance, canCall, heldBy, ListRef, ownBlock, refsOf, slotOf, bindingOf, callIO, callWords, currentRun, eachGives, eachPlace, eachWords, Frame, isScopeSeq, readByEach, valuesAtLevel, isCall, isInputCopy, isLiveCall, isPlanning, isRemovedCall, owedBy, queueRows, queueRuns, givenAhead, isRef, isRunning, isStep, isWait, Item, MAX_DEPTH, openRuns, outOf, place, Place, previous, readRoutine, readRun, RoutineEdit, routineBody, runVerb, RunState, Said, scopeLevel, Seq, stepOutOwes, Verb, view, valuesInPlay, visibleValue, wordsOf } from './run';
 import { hash } from './hash';
 import { addressesIn, PlaceShown, placesOf, placesShown, tidyPlaceText } from './places';
 import { Data, Id } from './types';
@@ -376,6 +376,15 @@ export interface Tile {
    * is choosing, the one put down last (`at` then reads where that part was put down). Its line reads "<part> · at <step>".
    */
   part?: string;
+  /** P-117: a one-off task (typed in home's "Add to the queue"): its name is its words; Done takes it off. */
+  task?: true;
+  /** P-117: a part pushed onto home's queue — this row is that part's (its run's own row is another); `partLevel` holds its block's row. */
+  queuedPart?: Id;
+  partLevel?: number;
+  /** P-117: the row marked as next — the first row that is not waiting (what the filled button at the bottom does). */
+  next?: true;
+  /** P-117: the row's own key on home (a run's row: its routine; a part's: run/part). */
+  row?: string;
 }
 
 const INSIDE_ENV = { now: '1970-01-01T00:00:00.000Z', id: () => 'f1-inside' };
@@ -421,7 +430,7 @@ function hueRanks(data: Data): Map<Id, number> {
 function tileOf(data: Data, s: Seq, run: RunState | undefined, current: Id | undefined): Tile {
   // P-108: the kept lists inside it — + Add on its tile (no count).
   const kept = bodyOf_(data, s.id).flatMap((b) => (b.each?.kept && !b.each.locked ? [{ seq: b.id, list: b.each.list, items: [...b.each.kept] }] : []));
-  const base = { routineId: s.id, name: s.words, hue: routineHue(data, s.id), ...(kept.length && { kept }) };
+  const base = { routineId: s.id, name: s.words, hue: routineHue(data, s.id), ...(kept.length && { kept }), ...(s.task && { task: true as const }) };
   const at = run && place(data, run);
   if (!run || !at) return { ...base, state: 'idle', current: false, action: 'start', ...(!s.items.length && { empty: true as const }) };
   const reason = tidyLines(run.reason);
@@ -565,11 +574,65 @@ export function homeShown(data: Data, tiles: Tile[] = homeTiles(data)): Tile[] {
   return [...going, ...tiles.filter((t) => at(t) === undefined)];
 }
 
-/** P-100: home — one queue, no sections: each run going is a row, top first (the top row is what the filled Resume resumes). */
+/**
+ * P-100: home — one queue, no sections: each run going is a row, top first. P-117: and each part pushed onto it, a row of
+ * its own (`queueRows`); the first row that is not waiting is marked `next` — what the filled button at the bottom does.
+ */
 export function homeQueue(data: Data): Tile[] {
-  return homeShown(data)
-    .filter((t) => t.runId !== undefined && t.state !== 'idle')
-    .map((t) => intoRow(data, t));
+  const tiles = new Map(
+    homeShown(data)
+      .filter((t) => t.runId !== undefined && t.state !== 'idle')
+      .map((t) => [t.runId!, intoRow(data, t)] as const),
+  );
+  const rows = queueRows(data).flatMap((r): Tile[] => {
+    const t = tiles.get(r.run.id);
+    if (!t) return [];
+    if (r.part === undefined) return [{ ...t, row: t.routineId }];
+    const p = partRow(data, t, r.run, r.level!, r.part);
+    return p ? [p] : [];
+  });
+  const next = rows.findIndex((t) => t.state !== 'waiting');
+  return next < 0 ? rows : rows.map((t, i) => (i === next ? { ...t, next: true as const } : t));
+}
+
+/**
+ * P-117: the row of a part pushed onto the queue — the step it would do next (its depth-first leaf): where it was put down,
+ * else its first step (a part broken down: inside it), with its path. Its run's pause note and values stay on the run's row.
+ */
+function partRow(data: Data, t: Tile, run: RunState, level: number, part: Id): Tile | undefined {
+  const at = place(data, run);
+  const f = at?.frames[level];
+  const row = f ? view(data, run, f.seq)?.items.find((x) => x.id === f.at) : undefined;
+  const block = anyBlock(data, run, row);
+  const p = block?.items.find((x) => x.id === part);
+  if (!at || !f || !row || !block || !p) return undefined;
+  const rec = partsOf(f)?.list.find((x) => x.item === part);
+  const down = rec ? putDown(data, run, at.frames, level, rec) : undefined;
+  let item: Item | undefined = down?.at;
+  let frames = down?.frames;
+  const as = down?.run ?? run;
+  if (!item || !frames) {
+    const inner = isRef(p) ? view(data, run, p.ref) : undefined;
+    const first = inner && !inner.named && !inner.each && !inner.any ? inner.items[0] : undefined;
+    frames = [...at.frames.slice(0, level + 1), { seq: block.id, at: p.id, round: 1, from: row.id }, ...(first && inner ? [{ seq: inner.id, at: first.id, round: 1, from: p.id }] : [])];
+    item = first ?? p;
+  }
+  const words = wordsOf(data, as, item);
+  const { reason: _r, values: _v, kept: _k, into: _i, waitingFor: _w, since: _s, ...rest } = t;
+  return {
+    ...rest,
+    row: `${run.id}/${part}`,
+    queuedPart: part,
+    partLevel: level,
+    part: wordsOf(data, run, p),
+    at: words,
+    atParts: partsFor(data, as, words, frames),
+    path: runPath(data, as, frames),
+    state: isWait(item) ? 'waiting' : 'paused',
+    current: false,
+    action: 'resume',
+    ...(isWait(item) && { waitingFor: item.wait, ...(down?.since && { since: down.since }) }),
+  };
 }
 
 /**
@@ -1488,6 +1551,12 @@ const LABELS: Record<Acted, string> = {
   value: 'Change',
   queue: 'Move',
   part: 'Move',
+  push: 'Add',
+  pushPart: 'Add',
+  unqueue: 'Take off',
+  task: 'Add',
+  taskWords: 'Change',
+  taskOff: 'Take off',
   editRoutine: 'Change',
 };
 
@@ -1519,6 +1588,23 @@ export function noticeFor(verb: Acted, said: Said | undefined, onWait = false, f
 }
 
 const quoted = (words: string) => `“${tidy(words)}”`;
+
+/** P-117: what a push refused as `queued` says — it is on home's queue already, by its name. */
+export function alreadyQueued(data: Data, verb: Verb | { kind: 'editRoutine' }): string {
+  const r = 'runId' in verb ? readRun(data, verb.runId) : undefined;
+  const name = verb.kind === 'push' ? (readRoutine(data, verb.routineId)?.words ?? '') : verb.kind === 'pushPart' && r ? partWords(data, r, verb.part) : '';
+  return `${quoted(name)} is already in Up next`;
+}
+
+/** P-117: a part's words, in the block of the run's that holds it. */
+function partWords(data: Data, run: RunState, part: Id): string {
+  for (const f of run.frames) {
+    const block = anyBlock(data, run, view(data, run, f.seq)?.items.find((x) => x.id === f.at));
+    const p = block?.items.find((x) => x.id === part);
+    if (p) return wordsOf(data, run, p);
+  }
+  return '';
+}
 
 /**
  * What an action did, naming the thing it did it to, for its notice ("Removed “Tailor the CV”" beside
@@ -1606,8 +1692,22 @@ export function whatChanged(data: Data, verb: Verb | { kind: 'editRoutine'; rout
   // P-100: a row of home's queue moved — named by its routine.
   if (verb.kind === 'queue') {
     const r = readRun(data, verb.runId);
-    const name = quoted(r ? (readRoutine(data, r.routineId)?.words ?? '') : '');
+    // (P-117: a part's row, by the part.)
+    const name = quoted(r ? (verb.part !== undefined ? partWords(data, r, verb.part) : (readRoutine(data, r.routineId)?.words ?? '')) : '');
     return `Moved ${name} ${verb.to === 'top' ? 'to the top' : verb.to < 0 ? 'up' : 'down'}`;
+  }
+  // P-117: the work queue — what was put on it, taken off it, or changed there.
+  if (verb.kind === 'push') return `Added ${quoted(readRoutine(data, verb.routineId)?.words ?? '')} to Up next`;
+  if (verb.kind === 'pushPart' || verb.kind === 'unqueue') {
+    const r = readRun(data, verb.runId);
+    const name = quoted(r ? partWords(data, r, verb.part) : '');
+    return verb.kind === 'pushPart' ? `Added ${name} to Up next` : `Took ${name} off Up next`;
+  }
+  if (verb.kind === 'task') return `Added ${quoted(verb.words)}`;
+  if (verb.kind === 'taskWords' || verb.kind === 'taskOff') {
+    const r = readRun(data, verb.runId);
+    const name = quoted(r ? (readRoutine(data, r.routineId)?.words ?? '') : '');
+    return verb.kind === 'taskWords' ? `Changed ${name}` : verb.how === 'done' ? `Done: ${name}` : `Removed ${name}`;
   }
   return '';
 }

@@ -43,18 +43,19 @@ You steer both by editing this file and by telling `/product` how you use the ap
 
 ## Now
 
-### P-117 The work queue on Home: push next steps, one-off tasks, "Up next" `[feature]` `[data]` `[ux]` M
-*Status:* in-progress
-*Why:* owner, 2026-11-28: "I also noticed that there's no queue yet"; chose "Next step of anything",
-"Field at queue's end", "\"Up next\" heading" (owner-notes). Earlier: "allow for one-off tasks"; "we only
-queue up only the leafs".
-*Done when:* ↑ Queue on a routine (My routines, Plan read-only, the library row), a call and an In any order
-part puts the one step that would be done next (the depth-first leaf) on Home's queue with its path; a
-routine not running starts a paused run behind the others; Home's list has the heading "Up next" with the
-top row marked as next; the list ends with an "Add to the queue" field whose Return adds a one-off task
-that belongs to no routine; a task's Done takes it off (Undo); tasks drag and move like any row; a run
-waiting for a value is not queued as next; taking a row off never stops its run; tasks and order survive
-every storage path; old data reads as today; nothing converted.
+### P-118 New as a full-screen step wizard; full pages for the routine picker, library preview and Places `[ux]` `[a11y]` M
+*Status:* todo
+*Why:* owner, 2026-11-28: "none of the composer buttons work … I actually thought like a step wizard of
+sorts … drawers instead of … dialogues or whole page pop-ups"; answered "Yes, build the wizard", "Plain
+dots", and the three full pages. Audit: `.polish/product/ui-containers-audit.md`.
+*Done when:* New is a full-screen step wizard: a top bar with ✕, "New routine" and plain dots; the first
+screen asks "What do you want to do?" with the five starts as full-width cards that always respond (a tap
+with nothing typed focuses the field from the tap and says so in one line); one question per screen with
+Back, Continue and Skip the rest; a review screen with "Open in Plan" (into the draft, as now); browser
+Back steps back through the questions. "A routine" is a full-screen picker with its close in view; the
+library preview is a pushed page and a template's Copy… goes through the wizard; Places is a pushed page.
+An iPhone-with-touch Playwright project covers the wizard, including a tap on an empty field. DESIGN.md
+says which container each surface uses and why.
 
 ### P-91 Erase everything `[data]` `[feature]` S
 *Status:* todo
@@ -339,6 +340,7 @@ replayed on start; covered by the persistence tests with a native-flavoured mock
 
 Newest first. One line per batch: date · items · commit.
 
+- 2026-11-28 · P-117 — the work queue on Home: an "Up next" heading with the first row not waiting marked Next; ↑ Queue on a routine (My routines, read-only Plan, a call row, the library preview) puts its depth-first leaf on the queue as a paused run at the end; ↑ Queue on an In any order part queues that part (`queued` on the run); an "Add to the queue" field adds one-off tasks (an unnamed `task: true` routine with one step, plus its run) with Done and Undo, Edit words and Remove; tasks and parts drag and move like any row; taking a part off never stops its run. Old data reads as today; nothing converted. evidence: golden p117-* frozen from 91788d4 (with what an old build shows for a task), workQueue (20) + golden (9) + persistence (5) tests, go-work-queue spec at 390×844 and 195×422, `verify.sh`. audit: 0 reported · 0 reproduced · 0 fixed · 0 deferred (deferred, owner 2026-11-27).
 - 2026-11-28 · P-116 — the composer, slice 2: Learn it asks for parts and topics (woven with a short subject: "What parts of drawing hands could you practise on their own?") and leaves out Practise or Study when empty; the follow-up "Is that all of them, or will you find more as you go?" (That's all · I'll find more) keeps or removes the list's adjusting step; Find out takes what was typed as the question, the guess as the first step, "Where would you look first?" as a kept list, and calls a "Find out more" copy for leads; Decide takes what was typed as the decision and passes options and what matters to its steps; Make it gains "Try each of these, or pick one now?"; two library steps reworded so answers read naturally. evidence: composer + phrasing tests (1566 unit, 0 wrong in the corpus), go-composer spec (30) at 390×844 and 195×422, implicated specs, `verify.sh`. audit: 0 reported · 0 reproduced · 0 fixed · 0 deferred (deferred, owner 2026-11-27).
 - 2026-11-28 · P-114 — starting with a composer (B-19 slice 1, with 1a): New asks "What do you want to do?" (example: learn to play piano) and offers five starts, the one the first words point to filled (Work it out when nothing is recognised), plus Start from scratch; Make it and Work it out ask at most three plain questions in Plan's look with a "So far" list, write each answer into the routine's draft, and end in Plan in Edit with "Made “X”" and Undo; the other starts copy their template straight to Plan. Phrasing rules (`composedName`, `thingSaid`, `whatFor`) are ours, tested on a 72-phrase corpus (0 wrong); `compromise` measured (+21 % JS, improves 2 of 16 plain outputs, wrong 11 of 13 on "to") and not added. A UI audit ran first (`ui-audit.md`). evidence: phrasing (77) + composer (35) + store (5) tests, go-composer spec at 390×844 and 195×422, 208 implicated e2e, `verify.sh`. audit: 0 reported · 0 reproduced · 0 fixed · 0 deferred (deferred, owner 2026-11-27).
 - 2026-11-28 · P-113 — a routine can call itself: Plan no longer refuses a routine as its own step (directly or through another), the row reads "this routine"; each call is its own level with its own inputs (the stored input now stands as any call's input does, so Find out ▢ passes each lead in); a deeper level is named by the value it was called with ("lead: pricing"), long paths collapse to first › … › last two; depth stays 64 and Step in at the limit says "Can't step in any deeper". evidence: golden p113-* frozen from ea9c98f, selfCall (11, red at base) + persistence (5) + golden (10) tests, go-self-call spec at 390×844 and 195×422, 202 implicated e2e, `verify.sh`. audit: 0 reported · 0 reproduced · 0 fixed · 0 deferred (deferred, owner 2026-11-27).

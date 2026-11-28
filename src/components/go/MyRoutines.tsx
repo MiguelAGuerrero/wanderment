@@ -158,6 +158,11 @@ export function MyRoutines() {
         setPreviewing(null);
         if (yours) router.push(`/go/routine/${yours}?from=routines`);
       }}
+      onQueue={() => {
+        // P-117: copied (with what it calls) and queued, in one write — or theirs, queued; the sheet closes, the notice says it.
+        const did = act().queueFromLibrary(previewing.id);
+        if (did.ok || did.reason === 'queued') setPreviewing(null);
+      }}
       onCopy={() => {
         if (previewing.template) {
           setNamingCopy(previewing);
@@ -220,6 +225,20 @@ export function MyRoutines() {
           onPress={() => {
             setMenu(null);
             start(menu);
+          }}
+        />
+      )}
+      {/* P-117 ("Next step of anything"): its next step on home's queue — a paused run at the end (none started here). */}
+      {!menu.empty && (
+        <MenuItem
+          label="Queue"
+          mark="up"
+          spoken={`Queue ${menu.name}`}
+          testID="go-routine-queue"
+          onPress={() => {
+            setMenu(null);
+            act().queueRoutine(menu.routineId);
+            focusOn(title);
           }}
         />
       )}

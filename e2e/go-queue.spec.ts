@@ -81,7 +81,8 @@ for (const size of [
       const h = home(page);
       await expectOrder(page, ['tea', 'apply', 'apply-acme', 'drawing']);
       // No headings but the screen's own (for a screen reader), and no group.
-      await expect(h.screen.getByRole('heading')).toHaveCount(1);
+      // (P-117, rewritten: was toHaveCount(1) — the owner's "\"Up next\" heading" heads the one list.)
+      await expect(h.screen.getByRole('heading')).toHaveText(['Home', 'Up next']);
       await expect(h.screen.getByRole('list')).toHaveCount(1);
       await expect(h.screen.getByRole('listitem')).toHaveCount(4);
       await expect(h.screen.getByTestId('go-home-group')).toHaveCount(0);
@@ -184,8 +185,9 @@ for (const size of [
     test('Export → Import: the order goes out with the backup and comes back as it was', async ({ page }) => {
       await startGo(page, RUNS, 'home', ROUTINES);
       await rowMenu(page, 'Apply to Acme', 'To the top');
-      // A waiting row on top: the filled Resume names its routine (a wait's words are not a step to do).
-      await expect(resume(page)).toHaveText('Resume Apply to Acme');
+      // A waiting row on top: (P-117, rewritten: was 'Resume Apply to Acme' — a run waiting is never the next row: the
+      // filled Resume is the first row not waiting, Make tea.)
+      await expect(resume(page)).toHaveText('Resume Pour');
       await rowMenu(page, 'Make tea', 'Move down');
       const want = ['apply-acme', 'apply', 'tea', 'drawing'];
       await expectOrder(page, want);

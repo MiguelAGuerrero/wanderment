@@ -779,6 +779,8 @@ function Panel({ runId, restart, onRestart, onClose, onUndo, onMoved }: PanelPro
                 useStore.getState().takeUpPart(runId, level, part);
                 onMoved();
               }}
+              // P-117: a part's next step on home's queue — its own row; the run stays where it is.
+              onQueue={(level, part) => useStore.getState().queuePart(runId, level, part)}
               testID="go-tree"
             />
           </View>

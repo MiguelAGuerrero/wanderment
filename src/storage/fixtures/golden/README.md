@@ -271,3 +271,24 @@ and a level is named by the value it was called with.
 | `p113-old-build.json` | that build's `planView`, `runnerView`, `panelView`, `homeShown` and `tileLine`, and its Plan's refusals | what it SHOWED: `self` for a routine as its own step (directly and through Pong); Plan's rows (the self-call row not opened); the runner on the self-call row (Step in offered), then inside it asking {question} again at each level; the tile's path ("Research a question › For each lead › Research a question …") |
 
 `freeze-p113.ts.txt` is the script that wrote them.
+
+## P-117 (frozen 2026-11-28, before the work queue)
+
+Written the same way by the build before P-117 (`91788d4`, P-116), through its own store actions and its Import (for
+what only an import could make there). That build's home was one queue of runs, one row per routine; nothing pushed a
+step and there were no one-off tasks. It started from `p113-schema4.sqlite` (so everything above is in it). P-117 adds
+no collection and no migration: a **task** is an unnamed routine with `task: true` and one step of the same words, and a
+run of it (no status, a `queue`); a **pushed routine** is a run with no status and no `touchedAt`, at its leaf, with a
+`queue`; a **pushed part** is an entry of the run's new `queued: [{ part, queue }]`. This data must load exactly, write
+nothing by loading, and read as P-117 reads it.
+
+| File | Written by | Holds |
+|---|---|---|
+| `p117-schema4.sqlite` | that build, ordinary saves (and one Import), over `p113-schema4.sqlite` | everything in `p113-schema4.sqlite`, plus "Weekly shop" (never started); the tasks "Buy milk" (resumed and finished by that build's runner) and "Return the library books", and "Post the letter" (done); a pushed run of "Research" at its first step; `queued` on "Get better at hands"' run (the part "Study: hand anatomy, chapter 3"), and a `queued` in a later shape on "Draw a piece"'s run; that build's move of Get better at hands to the top (renumbering `queue`, keeping `queued`); P-96's "Read a chapter" running again |
+| `p117-journal.json` | the same build, writes never committing | the journal holding all of that as pending changes |
+| `p117-fallback.json` | the same build, where SQLite can't run | the `wanderment` blob with all of that |
+| `p117-backup.json` | the same build's `toBackup` | a format-2 backup of all of that |
+| `p117-expected.json` | that build's store | what those four must read as |
+| `p117-old-build.json` | that build's `homeQueue`, `tileLine`, `myRoutines` and `runnerView` | what it SHOWED: each task a row "at <words>" with Resume (never on My routines), the pushed run a row at the end, the order after its move, its runner on Buy milk (one step, Next is Done) and home after that Done |
+
+`freeze-p117.ts.txt` is the script that wrote them.

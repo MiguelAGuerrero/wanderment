@@ -13,7 +13,7 @@ import { PartShown, PartsLevel, partsText, sinceWords } from '@/domain/runView';
 
 import { Mark } from './marks';
 import { G, SP, TARGET } from './tokens';
-import { T } from './ui';
+import { Btn, T } from './ui';
 
 const WEB = typeof document !== 'undefined';
 
@@ -29,7 +29,8 @@ export function partLine(p: PartShown, now = new Date()): string {
 }
 
 
-export function PartsList({ groups, onTake, testID = 'go-parts' }: { groups: PartsLevel[]; onTake?: (level: number, part: string) => void; testID?: string }) {
+/** P-117: `onQueue` — ↑ Queue beside each part not ended and not the one the run is in: its own row on home's queue. */
+export function PartsList({ groups, onTake, onQueue, testID = 'go-parts' }: { groups: PartsLevel[]; onTake?: (level: number, part: string) => void; onQueue?: (level: number, part: string) => void; testID?: string }) {
   return (
     <View style={styles.tree} testID={testID}>
       {groups.map((g, k) => (
@@ -41,8 +42,13 @@ export function PartsList({ groups, onTake, testID = 'go-parts' }: { groups: Par
           )}
           <View role="list" aria-label={`In any order, in ${g.within}`}>
             {g.parts.map((p) => (
-              <View key={p.item} role="listitem">
-                <PartRow part={p} within={g.within} onTake={onTake && p.state !== 'here' && p.state !== 'finished' && p.state !== 'stopped' ? () => onTake(g.level, p.item) : undefined} />
+              <View key={p.item} role="listitem" style={styles.line}>
+                <View style={styles.part}>
+                  <PartRow part={p} within={g.within} onTake={onTake && p.state !== 'here' && p.state !== 'finished' && p.state !== 'stopped' ? () => onTake(g.level, p.item) : undefined} />
+                </View>
+                {onQueue && p.state !== 'here' && p.state !== 'finished' && p.state !== 'stopped' && (
+                  <Btn mark="up" label="Queue" spoken={`Queue ${p.words}`} onPress={() => onQueue(g.level, p.item)} testID="go-part-queue" />
+                )}
               </View>
             ))}
           </View>
@@ -94,6 +100,9 @@ function PartRow({ part: p, within, onTake }: { part: PartShown; within: string;
 
 const styles = StyleSheet.create({
   tree: { gap: SP.s2 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: SP.s2, flexWrap: 'wrap' },
+  // (P-117: with its Queue beside it, the part keeps a usable width — narrower, Queue goes beneath it.)
+  part: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0 },
   inner: { marginLeft: SP.s4 },
   within: { paddingTop: SP.s2 },
   row: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: SP.s2, paddingVertical: SP.s1 },
