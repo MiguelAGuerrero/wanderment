@@ -300,6 +300,59 @@ export function whatFor(typed: string): string {
 }
 
 /**
+ * P-116: what was typed after the start's own verb (and a "to" before it), as typed — its first letter lowered where it
+ * joins a sentence, nothing else changed ("Whether to take the contract job" under Decide → "whether to take the contract
+ * job"). '' for nothing left. Decide's {decision} is this; never inflected, never "my" → "your" (it is the person's words).
+ */
+export function startObject(start: StartKey, typed: string): string {
+  const t = typedLine(typed);
+  const verbs: Record<StartKey, string[]> = { work: [], make: ['make', 'making'], learn: ['learn', 'learning'], find: ['find out', 'finding out'], decide: ['decide', 'deciding'] };
+  const rest = verbs[start].length ? after(t, verbs[start]) : null;
+  const r = rest ?? t;
+  return r ? joinable(r) : '';
+}
+
+/**
+ * P-116 (B-19 slice 1, decision 3): the thing a Make it routine makes, as the person typed it — the routine's name after
+ * "Make " — when it is a short, plain phrase (as `thingSaid` reads one: "a zine about my street"); else undefined (the
+ * steps then say "it"). Kept as typed: "my" stays "my" (it goes into the routine, not into a question).
+ */
+export function madeThing(name: string): string | undefined {
+  const m = /^Make\s+(.+)$/.exec(typedLine(name));
+  return m && thingSaid(m[1]) ? m[1] : undefined;
+}
+
+/** -ing words that are verbs as they stand ("bring people together"), never Learn's -ing form. */
+const NOT_ING = new Set(['bring', 'cling', 'fling', 'sling', 'sting', 'swing', 'wring', 'spring', 'string', 'thing']);
+/**
+ * P-116: what Learn it is learning, as the app says it back in a question — or undefined when it cannot be said cleanly
+ * (the question is then plain). Only a short phrase on one line (at most six words, 40 characters), no punctuation of its
+ * own, no list ("and", "or") and no "I"/"me"/"we", that starts with an -ing form ("drawing hands"), an article or a
+ * possessive ("the guitar", "my backhand" → "your backhand"), or a name ("Spanish"). A plain verb ("play piano"), "to",
+ * "how to" or a bare noun the rules cannot tell from a verb ("hand studies", "whittle spoons"): undefined.
+ */
+export function learnSaid(typed: string): string | undefined {
+  let t = typedLine(typed).replace(/\.$/, '');
+  t = after(t, ['learn', 'learning']) ?? t;
+  const ws = words(t);
+  if (!ws.length || ws.length > 6 || Array.from(t).length > 40 || /[^\p{L}\p{N} '’-]/u.test(t)) return undefined;
+  const ls = ws.map(lower);
+  if (ls.some((w) => w === 'and' || w === 'or') || FIRST_PERSON.test(t)) return undefined;
+  const f = ls[0];
+  const ing = isIng(f) && !NOT_ING.has(f);
+  const led = ARTICLES.has(f) && ws.length >= 2 && !ARTICLES.has(ls[1]);
+  if (!ing && !led && !PROPER.has(f)) return undefined;
+  // (An article or possessive is never a name: lowered, so "The Spanish subjunctive" is not read as a title.)
+  return joinable(ws.map((w, i) => (lower(w) === 'my' || lower(w) === 'our' ? 'your' : i === 0 && led ? lower(w) : w)).join(' '));
+}
+
+/** Learn it's second question (B-19 journey 2a): "What parts of drawing hands could you practise on their own?" — else plain. */
+export function partsOf(typed: string): string {
+  const s = learnSaid(typed);
+  return s ? `What parts of ${s} could you practise on their own?` : 'What parts could you practise on their own?';
+}
+
+/**
  * One value of a run, as stored in its body's `values` (P-96, contract ruling 1). A LIST of text items
  * (one item is the usual case). `level` is the frame it belongs to — the routine's own level, the bottom
  * one or a named routine entered as a step (a step broken down is part of the routine it is in) — and

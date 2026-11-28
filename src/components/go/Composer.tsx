@@ -14,12 +14,17 @@
  * so far; it ends in Plan, in Edit, the draft unsaved, with "Made “X”" and its one Undo. Continue is the filled button,
  * lowest; Skip the rest the right side door. It is reached from New's sheet only — never from the runner — and is not
  * remembered: opened again (a reload, a link), its address is the routine's Plan.
+ *
+ * P-116 (slice 2): every start asks. A plain follow-up (B-19 journey 3: "Is that all of them, or will you find more as you
+ * go?", "Try each of these, or pick one now?") has no field: its two answers are outlined buttons under the question, the
+ * first focused — none is filled (neither is the safe one), and none sits where Continue was, so a quick second tap there
+ * answers nothing. It is asked only when the answer before held a list. Skip the rest leaves it as the template has it.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { addedWords, Ask, markStart, STARTS, Start, startOf, StartKey } from '@/domain/composer';
+import { addedWords, Ask, Choice, markStart, nextAsk, STARTS, Start, startOf, StartKey } from '@/domain/composer';
 import { draftData } from '@/domain/draft';
 import { libraryPreview, PreviewRow } from '@/domain/library';
 import { wordsWith } from '@/domain/values';
@@ -30,7 +35,7 @@ import { decorative } from '../a11y';
 import { Mark } from './marks';
 import { goHome } from './Runner';
 import { G, SP, TARGET } from './tokens';
-import { Btn, Field, focusSoon, GoScreen, GrowField, H1, InputRef, Said, Sheet, T, styles as ui } from './ui';
+import { Btn, Field, focusSoon, GoScreen, GrowField, H1, InputRef, Said, Sheet, T, styles as ui, ViewRef } from './ui';
 
 const WEB = Platform.OS === 'web';
 const RING = WEB ? ({ outlineStyle: 'solid', outlineWidth: 2, outlineColor: G.focus, outlineOffset: 3 } as object) : null;
@@ -69,7 +74,7 @@ export function NewSheet({ onMake, onClose, fallback, from }: { onMake: (words: 
     const id = did.routineId;
     onClose();
     const q = from ? '?from=routines' : '';
-    // A start with nothing to ask yet (slice 1: Learn it, Find out, Decide): straight to its Plan, in Edit.
+    // A start with nothing to ask (none since P-116; kept for a start added without questions): straight to its Plan, in Edit.
     if (!s.asks.length) {
       s0.composed(id);
       router.push(`/go/routine/${id}${q}`);
@@ -187,6 +192,7 @@ export function Composer({ routineId }: { routineId: string }) {
   /** A list's field grows with what is typed (one item per line), never cutting it off. */
   const [tall, setTall] = useState(0);
   const field = useRef<InputRef>(null);
+  const firstChoice = useRef<ViewRef>(null);
   const routine = readRoutine(data, routineId);
   const gone = !routine || !!routine.removedAt;
   const start = session ? startOf(session.start) : undefined;
@@ -200,13 +206,16 @@ export function Composer({ routineId }: { routineId: string }) {
     else if (!session || !ask) router.replace(plan);
   }, [gone, session, ask, plan]);
   useEffect(() => {
-    if (ask) focusSoon(field);
+    if (ask) focusSoon(ask.choices ? firstChoice : field);
   }, [ask]);
   if (gone || !session || !start || !ask) return <GoScreen testID="go-compose" settled={false}>{null}</GoScreen>;
 
-  /** What is typed now, into the routine (as Continue writes it); false if refused (the words stay in the field). */
-  const keep = (): boolean => {
-    if (!text.trim()) return true;
+  /**
+   * What is typed now, into the routine (as Continue writes it); false if refused (the words stay in the field). Continue
+   * with nothing typed where that leaves a part out (P-116) writes that; Skip the rest and ⌂ Home never take a part away.
+   */
+  const keep = (how: 'continue' | 'leave' = 'leave'): boolean => {
+    if (ask.choices || (!text.trim() && !(how === 'continue' && ask.leavesOut))) return true;
     const did = act().composeAnswer(routineId, start.key, ask.key, ask.lines ? text : text.trim());
     if (did.ok) setSaid(addedWords(ask, text));
     return did.ok;
@@ -220,10 +229,20 @@ export function Composer({ routineId }: { routineId: string }) {
     else router.replace('/go/routines');
   };
   const next = () => {
-    if (!keep()) return;
+    if (!keep('continue')) return;
+    const k = nextAsk(start, at, text);
     setText('');
     setTall(0);
-    if (at + 1 < start.asks.length) setAt(at + 1);
+    if (k < start.asks.length) setAt(k);
+    else end('plan');
+  };
+  /** A follow-up answered (P-116): into the routine at once, then on. */
+  const choose = (c: Choice) => {
+    const did = act().composeAnswer(routineId, start.key, ask.key, c.key);
+    if (!did.ok) return;
+    setSaid('');
+    const k = nextAsk(start, at, '');
+    if (k < start.asks.length) setAt(k);
     else end('plan');
   };
   const skip = () => keep() && end('plan');
@@ -251,10 +270,16 @@ export function Composer({ routineId }: { routineId: string }) {
           {routine.words}
         </H1>
         <View style={styles.ask}>
-          <T bold size={20} testID="go-compose-question">
+          <T bold size={20} testID="go-compose-question" nativeID="go-compose-question">
             {question}
           </T>
-          {ask.lines ? (
+          {ask.choices ? (
+            <View role="group" aria-labelledby="go-compose-question" style={styles.choices} testID="go-compose-choices">
+              {ask.choices.map((c, i) => (
+                <Btn key={c.key} ref={i === 0 ? firstChoice : undefined} label={c.label} onPress={() => choose(c)} testID="go-compose-choice" dataSet={{ choice: c.key }} />
+              ))}
+            </View>
+          ) : ask.lines ? (
             <Field
               key={ask.key}
               ref={field}
@@ -282,7 +307,7 @@ export function Composer({ routineId }: { routineId: string }) {
         <Btn label={SKIP_REST} onPress={skip} testID="go-compose-skip" />
       </View>
       <View style={styles.foot}>
-        <Btn kind="filled" label={CONTINUE} size={18} style={styles.forward} onPress={next} testID="go-compose-continue" />
+        {!ask.choices && <Btn kind="filled" label={CONTINUE} size={18} style={styles.forward} onPress={next} testID="go-compose-continue" />}
       </View>
     </GoScreen>
   );
@@ -301,6 +326,7 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1, padding: SP.s3, paddingBottom: SP.s2, gap: SP.s3 },
   name: { paddingVertical: SP.s2 },
   ask: { gap: SP.s2 },
+  choices: { gap: SP.s2 },
   // (Room for a placeholder that wraps, at 200 % text: never cut.)
   one: { minHeight: TARGET * 2 },
   lines: { textAlignVertical: 'top' },

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { composedName, itemNameFor, singularOf, StartKey, whatFor } from './values';
+import { composedName, itemNameFor, madeThing, partsOf, singularOf, startObject, StartKey, whatFor } from './values';
 
 type Verdict = 'fine' | 'plain';
 /** What was typed, under which start, the routine's name it gives, and how it reads. */
@@ -94,7 +94,79 @@ const WHAT_FOR: [typed: string, question: string, verdict: Verdict, source: stri
   ['', 'What is it for?', 'plain', 'nothing typed'],
 ];
 
+/**
+ * P-116 (B-19 slice 2): Learn it's second question, woven from what was typed (journey 2a) — "What parts of drawing hands
+ * could you practise on their own?" — else plain. The person's words are never inflected: only "my" → "your" and the
+ * first letter lowered where it joins.
+ */
+const PLAIN_PARTS = 'What parts could you practise on their own?';
+const PARTS: [typed: string, question: string, verdict: Verdict, source: string][] = [
+  ['drawing hands', 'What parts of drawing hands could you practise on their own?', 'fine', 'B-19 j2a'],
+  ['play piano', PLAIN_PARTS, 'plain', 'B-19 j4: a plain verb ("parts of play piano" would not read)'],
+  ['to play piano', PLAIN_PARTS, 'plain', 'B-19 j4'],
+  ['learn to play piano', PLAIN_PARTS, 'plain', 'owner'],
+  ['Drawing practice', 'What parts of drawing practice could you practise on their own?', 'fine', 'owner'],
+  ['Practise drawing', PLAIN_PARTS, 'plain', 'owner: a verb of its own'],
+  ['Hand studies', PLAIN_PARTS, 'plain', 'owner: a bare noun, not told from a verb by rule'],
+  ['Become a better drawer', PLAIN_PARTS, 'plain', 'owner: a verb of its own'],
+  ['Improve my workout routine', PLAIN_PARTS, 'plain', 'owner: a verb of its own'],
+  ['get better at drawing hands', PLAIN_PARTS, 'plain', 'discovery'],
+  ['Spanish', 'What parts of Spanish could you practise on their own?', 'fine', 'a name keeps its capital'],
+  ['learning Spanish', 'What parts of Spanish could you practise on their own?', 'fine', 'the start’s own verb dropped'],
+  ['the guitar', 'What parts of the guitar could you practise on their own?', 'fine', 'an article kept as typed'],
+  ['my backhand', 'What parts of your backhand could you practise on their own?', 'fine', '"my" → "your"'],
+  ['The Spanish subjunctive', 'What parts of the Spanish subjunctive could you practise on their own?', 'fine', 'a phone’s capital lowered'],
+  ['playing the guitar by ear', 'What parts of playing the guitar by ear could you practise on their own?', 'fine', 'an -ing form'],
+  ['bringing people together', 'What parts of bringing people together could you practise on their own?', 'fine', 'an -ing form'],
+  ['bring people together', PLAIN_PARTS, 'plain', 'a verb ending in -ing'],
+  ['swing a golf club', PLAIN_PARTS, 'plain', 'a verb ending in -ing'],
+  ['origami', PLAIN_PARTS, 'plain', 'a bare word'],
+  ['whittle spoons', PLAIN_PARTS, 'plain', 'a verb the lists do not know'],
+  ['dance moves', PLAIN_PARTS, 'plain', 'verb or noun'],
+  ['how to juggle', PLAIN_PARTS, 'plain', '"how to"'],
+  ['drawing hands and feet', PLAIN_PARTS, 'plain', 'a list'],
+  ['drawing hands, mostly', PLAIN_PARTS, 'plain', 'its own punctuation'],
+  ['drawing what I see', PLAIN_PARTS, 'plain', '"I"'],
+  ['drawing hands from every angle in every light', PLAIN_PARTS, 'plain', 'long'],
+  ['', PLAIN_PARTS, 'plain', 'nothing typed'],
+];
+
+/** P-116: what was typed, as it goes into a routine's steps — Decide's {decision}, never inflected, "my" kept. */
+const OBJECTS: [typed: string, start: StartKey, object: string, source: string][] = [
+  ['whether to take the contract job', 'decide', 'whether to take the contract job', 'B-19 j2a'],
+  ['Decide whether to take the contract job', 'decide', 'whether to take the contract job', 'the start’s own verb dropped'],
+  ['Whether to move to my sister’s town', 'decide', 'whether to move to my sister’s town', '"my" kept; the capital lowered'],
+  ['contract job or stay', 'decide', 'contract job or stay', 'B-19 phrasing study: as typed'],
+  ['Should I move?', 'decide', 'Should I move?', 'a question of its own, as typed'],
+  ['decide', 'decide', '', 'nothing after the verb'],
+];
+/** P-116: the thing a Make it routine makes, as its steps are given it — or "it" (undefined) where it cannot be said. */
+const THINGS: [name: string, thing: string | undefined, source: string][] = [
+  ['Make a zine about my street', 'a zine about my street', 'B-19 j4: "my" kept'],
+  ['Make my portfolio', 'my portfolio', ''],
+  ['Make the posters about my street', 'the posters about my street', ''],
+  ['Make a website for my band', undefined, 'its own "for"'],
+  ['Build a shed', undefined, 'another verb'],
+  ['Make a really long zine about everything on my street', undefined, 'long'],
+];
+
 describe('B-19 1a: the corpus — none reads wrong', () => {
+  for (const [typed, question, , source] of PARTS)
+    it(`parts (P-116): "${typed}" → "${question}" (${source})`, () => {
+      expect(partsOf(typed)).toBe(question);
+    });
+  for (const [typed, start, object, source] of OBJECTS)
+    it(`into a step (P-116): ${start} "${typed}" → "${object}" (${source})`, () => {
+      expect(startObject(start, typed)).toBe(object);
+    });
+  for (const [name, thing, source] of THINGS)
+    it(`the thing made (P-116): "${name}" → ${thing === undefined ? 'it' : `"${thing}"`}${source ? ` (${source})` : ''}`, () => {
+      expect(madeThing(name)).toBe(thing);
+    });
+  it('P-116’s tally: how many of Learn’s questions read fine and how many fell back to plain', () => {
+    expect({ fine: PARTS.filter((p) => p[2] === 'fine').length, plain: PARTS.filter((p) => p[2] === 'plain').length }).toEqual({ fine: 9, plain: 19 });
+  });
+
   for (const [typed, start, name, , source] of NAMES)
     it(`${start}: "${typed.trim()}" → "${name}"${source ? ` (${source})` : ''}`, () => {
       expect(composedName(start, typed)).toBe(name);

@@ -6,10 +6,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { fromBackup, toBackup } from './backup';
-import { addedWords, beginCompose, composeAnswer, linesOf, markStart, STARTS, startOf, StartKey } from './composer';
+import { addedWords, beginCompose, composeAnswer, linesOf, markStart, nextAsk, STARTS, startOf, StartKey } from './composer';
 import { cancelDraft, draftData, draftOf, saveDraft } from './draft';
 import { libraryPreview } from './library';
-import { bindingsOf, Env, isRef, Item, readRoutine, readRun, routineNamed, runVerb } from './run';
+import { bindingsOf, callIO, Env, isRef, Item, readRoutine, readRun, routineNamed, runVerb } from './run';
 import { runnerView } from './runView';
 import { Data, emptyData, Id } from './types';
 
@@ -80,11 +80,12 @@ describe('the starts (B-19 journey 1, "Answered by the owner")', () => {
     ]);
     expect(STARTS.map((s) => s.lib)).toEqual(['lib-work-out', 'lib-make', 'lib-learn', 'lib-find-out', 'lib-decide']);
   });
-  it('slice 1 asks for Make it (at most four) and Work it out; the other three ask nothing yet', () => {
-    expect(startOf('make').asks.map((a) => a.question('a zine'))).toEqual(['What is the zine for?', 'How will you know it’s done?', 'What are a few ways you could make it?']);
+  // (P-116, rewritten: was "the other three ask nothing yet" — slice 2 gives them their questions, and Make it its follow-up.)
+  it('Make it (at most four) and Work it out ask; Learn it, Find out and Decide ask too (P-116)', () => {
+    expect(startOf('make').asks.map((a) => a.question('a zine'))).toEqual(['What is the zine for?', 'How will you know it’s done?', 'What are a few ways you could make it?', 'Try each of these, or pick one now?']);
     expect(startOf('work').asks.map((a) => a.question('x'))).toEqual(['What’s the first small step?', 'What comes after that, if you know?']);
     for (const s of STARTS) expect(s.asks.length).toBeLessThanOrEqual(4);
-    expect(['learn', 'find', 'decide'].map((k) => startOf(k as StartKey).asks.length)).toEqual([0, 0, 0]);
+    expect(['learn', 'find', 'decide'].map((k) => startOf(k as StartKey).asks.length)).toEqual([4, 3, 2]);
   });
 });
 
@@ -182,7 +183,8 @@ describe('Skip at any question leaves a valid routine (Done when 2)', () => {
     expect(b.ok && b.data).toBe(a.d);
   });
 
-  it('Learn it, Find out and Decide (no questions yet) are their template under the name, in Edit', () => {
+  // (P-116, rewritten: the title said "(no questions yet)"; the test is unchanged — with nothing answered they are their template.)
+  it('Learn it, Find out and Decide, nothing answered, are their template under the name, in Edit', () => {
     for (const [start, typed, name] of [
       ['learn', 'play piano', 'Learn to play piano'],
       ['find', 'why my mixes sound thin', 'Find out why my mixes sound thin'],
@@ -238,5 +240,256 @@ describe('Continue says what it added (B-19 edges)', () => {
     expect(addedWords(startOf('make').asks[0], ' for the street ')).toBe('Added “for the street”');
     expect(addedWords(startOf('work').asks[1], '')).toBe('');
     expect(linesOf('a\r\n\n b ,c\n')).toEqual(['a', 'b ,c']);
+  });
+});
+
+// ───────── P-116 (B-19 slice 2): Learn it, Find out, Decide, and the plain follow-ups ─────────
+// Expected values come from B-19 (its table of questions, journeys 2a, 3 and 4), the roadmap's P-116 *Done when* and the
+// library's own words — never from running the code.
+
+const view = (d: Data, id: Id) => draftData(d, id);
+/**
+ * Started and taken to its end as a person would with nothing typed: into every call (Step in), each In any order part
+ * taken up in turn, Next otherwise. The steps it showed; `ended` says whether it reached its end.
+ */
+const runAll = (d: Data, id: Id, max = 600): string[] => {
+  const s = runVerb(d, { kind: 'start', routineId: id }, env());
+  expect(s.ok, `start refused: ${s.reason}`).toBe(true);
+  let data = s.data;
+  const seen: string[] = [];
+  for (let k = 0; k < max; k++) {
+    const v = runnerView(data, s.runId!);
+    if (!v || v.status === undefined) break;
+    seen.push(v.step.parts.map((p) => ('text' in p ? p.text : `{${(p as { name: string }).name}}`)).join(''));
+    const verb = v.choose?.take
+      ? { kind: 'part' as const, runId: s.runId!, level: v.choose.level, part: v.choose.take.part }
+      : v.step.kind === 'routine' && !seen.slice(0, -1).includes(seen.at(-1)!)
+        ? { kind: 'stepIn' as const, runId: s.runId! }
+        : { kind: 'next' as const, runId: s.runId! };
+    let r = runVerb(data, verb, env());
+    if (!r.ok && verb.kind !== 'next') r = runVerb(data, { kind: 'next', runId: s.runId! }, env());
+    if (!r.ok) break;
+    data = r.data;
+  }
+  ended = !!readRun(data, s.runId!)?.endedAt;
+  return seen;
+};
+/** What the routine asks for when it runs (the names nothing in it gives), as a call would see it. */
+const asksWhenRun = (d: Data, id: Id) => callIO(view(d, id), id).asks.map((a) => a.toLowerCase());
+/** The In any order block's parts, by their words. */
+const partsIn = (d: Data, id: Id) => lines(d, id).filter((l) => /^ {2}\S/.test(l) && !l.startsWith('   '));
+
+describe('P-116: each start asks its questions (B-19 table; Done when 1)', () => {
+  it('word for word, in order, a follow-up only as a pair of answers', () => {
+    const asked = (k: StartKey, typed: string) => startOf(k).asks.map((a) => (a.choices ? `${a.question(typed)} [${a.choices.map((c) => c.label).join(' · ')}]` : a.question(typed)));
+    expect(asked('learn', 'drawing hands')).toEqual([
+      'What do you want to be able to do?',
+      'What parts of drawing hands could you practise on their own?',
+      'Is that all of them, or will you find more as you go? [That’s all · I’ll find more]',
+      'Is there anything to study as well?',
+    ]);
+    expect(asked('find', 'why my mixes sound thin')).toEqual(['What do you think the answer is?', 'Where would you look first?', 'Is that all of them, or will you find more as you go? [That’s all · I’ll find more]']);
+    expect(asked('decide', 'whether to take the contract job')).toEqual(['What are you choosing between?', 'What matters to you in this choice?']);
+    expect(asked('make', 'a zine').at(-1)).toBe('Try each of these, or pick one now? [Try each · Pick one now]');
+    // Learn's second question carries a short subject, and is plain where it cannot (B-19 journey 2a).
+    expect(startOf('learn').asks[1].question('play piano')).toBe('What parts could you practise on their own?');
+  });
+
+  it('a follow-up is asked only when the answer before it held a list', () => {
+    const learn = startOf('learn');
+    expect(nextAsk(learn, 1, 'proportions\nfingers')).toBe(2);
+    expect(nextAsk(learn, 1, '  \n')).toBe(3);
+    expect(nextAsk(learn, 2, '')).toBe(3);
+    expect(nextAsk(startOf('find'), 1, '')).toBe(3);
+    expect(nextAsk(startOf('make'), 2, '')).toBe(4);
+  });
+});
+
+describe('P-116: Learn it', () => {
+  const ANSWERS: [string, string][] = [
+    ['aim', 'draw a hand from memory'],
+    ['parts', 'proportions\nfingers'],
+    ['more', 'more'],
+    ['topics', 'anatomy of the hand'],
+  ];
+  it('the aim is the first step; the parts and the topics are the lists Practise and Study go through, verbatim', () => {
+    const { d, id, name } = compose('learn', 'drawing hands', ANSWERS);
+    expect(name).toBe('Learn drawing hands');
+    expect(lines(d, id)).toEqual([
+      'draw a hand from memory',
+      'In any order',
+      '  Practise',
+      '    For each part in {parts}',
+      '      · proportions',
+      '      · fingers',
+      '      Practise at the edge [with {part} as subject]',
+      '      Add what you still can’t do, from {faults} >parts',
+      '  Study',
+      '    For each topic in {topics}',
+      '      · anatomy of the hand',
+      '      Find one good source on {topic}',
+      '      Recall before you look [with that source as material]',
+      '      Note what to practise next, from {faults}',
+      '  Use it',
+      '    For each piece in {pieces}',
+      '      Make it for real, start to finish: {piece}',
+      '      Review after doing [with {piece} as work]',
+    ]);
+  });
+
+  it('"Learn it" with no topics typed makes a routine with no Study part (Done when 4)', () => {
+    const { d, id } = compose('learn', 'drawing hands', [...ANSWERS.slice(0, 3), ['topics', '']]);
+    expect(partsIn(d, id)).toEqual(['  Practise', '  Use it']);
+    expect(lines(d, id).join('\n')).not.toContain('topic');
+    const saved = savedAndValid(d, id);
+    runAll(saved, id);
+    expect(ended, 'the run reached its end').toBe(true);
+  });
+
+  it('an empty answer leaves its part out: no parts typed, no Practise (Done when 3)', () => {
+    const { d, id } = compose('learn', 'drawing hands', [['aim', 'draw a hand'], ['parts', ' \n ']]);
+    expect(partsIn(d, id)).toEqual(['  Study', '  Use it']);
+  });
+
+  it('"I’ll find more" keeps the step that adjusts the list; "That’s all" leaves the list as typed (Done when 2)', () => {
+    const more = compose('learn', 'drawing hands', ANSWERS.slice(0, 3));
+    expect(lines(more.d, more.id)).toContain('      Add what you still can’t do, from {faults} >parts');
+    const all = compose('learn', 'drawing hands', [...ANSWERS.slice(0, 2), ['more', 'all']]);
+    expect(lines(all.d, all.id).filter((l) => l.includes('>parts'))).toEqual([]);
+    expect(lines(all.d, all.id).slice(3, 7)).toEqual(['    For each part in {parts}', '      · proportions', '      · fingers', '      Practise at the edge [with {part} as subject]']);
+    for (const r of [more, all]) savedAndValid(r.d, r.id);
+  });
+});
+
+describe('P-116: Find out', () => {
+  const ANSWERS: [string, string][] = [
+    ['guess', 'the low end is cut'],
+    ['sources', 'a mixing book\nthe forum'],
+  ];
+  it('the question is what was typed: the steps say "it", and it is never asked when run (Done when 5)', () => {
+    const { d, id, name } = compose('find', 'why my mixes sound thin');
+    expect(name).toBe('Find out why my mixes sound thin');
+    expect(lines(d, id).join('\n')).not.toContain('{question}');
+    expect(asksWhenRun(d, id)).not.toContain('question');
+    const saved = savedAndValid(d, id);
+    expect(asksWhenRun(saved, id)).not.toContain('question');
+  });
+
+  it('its guess is the first step; where to look first is the list it goes through, verbatim; each lead is found out by Find out more', () => {
+    const { d, id } = compose('find', 'why my mixes sound thin', [...ANSWERS, ['more', 'more']]);
+    expect(lines(d, id)).toEqual([
+      'the low end is cut',
+      'Find what bears on it',
+      'For each place in {places}',
+      '  · a mixing book',
+      '  · the forum',
+      '  Check a source [with {place} as source]',
+      '  Mark it with how far to trust it: {trust} >places',
+      'List the questions this raises >leads',
+      'For each lead in {leads}',
+      '  Find out more [with {lead} as question]',
+      'State the answer to it, from the sources and what the leads gave >answer',
+    ]);
+    // Find out more is the library's template, calling itself as the library's does: a lead's own leads go there too.
+    const more = routineNamed(d, 'Find out more')!;
+    expect(callIO(d, more.id).asks).toContain('question');
+    expect(lines(d, more.id)).toContain('  Find out more [with {lead} as question]');
+    runAll(savedAndValid(d, id), id);
+    expect(ended).toBe(true);
+  });
+
+  it('"That’s all" leaves the places as typed: nothing in the loop changes the list (Done when 2)', () => {
+    const { d, id } = compose('find', 'why my mixes sound thin', [...ANSWERS, ['more', 'all']]);
+    expect(lines(d, id).slice(2, 6)).toEqual(['For each place in {places}', '  · a mixing book', '  · the forum', '  Check a source [with {place} as source]']);
+    expect(lines(d, id).filter((l) => l.includes('>places'))).toEqual([]);
+  });
+
+  it('the person’s own "Find out more" is used when it asks for a question; a second Find out reuses the first one’s', () => {
+    const first = compose('find', 'why my mixes sound thin');
+    const again = compose('find', 'how bread rises', [], first.d);
+    expect(Object.values(again.d.routines).filter((r) => r.named && r.words === 'Find out more')).toHaveLength(1);
+  });
+});
+
+describe('P-116: Decide', () => {
+  it('the decision is what was typed, given as words; the options and what matters are given to Choose (Done when 5)', () => {
+    const { d, id, name } = compose('decide', 'whether to take the contract job', [
+      ['options', 'take the contract job\nstay where I am'],
+      ['tests', 'money\ntime with family'],
+    ]);
+    expect(name).toBe('Decide whether to take the contract job');
+    expect(lines(d, id).slice(0, 2)).toEqual(['Choose [with take the contract job and stay where I am as options; with money and time with family as tests]', 'In any order']);
+    expect(asksWhenRun(d, id)).toEqual([]);
+    runAll(savedAndValid(d, id), id);
+    expect(ended).toBe(true);
+  });
+
+  it('nothing answered: the decision still comes from what was typed — never asked when run', () => {
+    const { d, id } = compose('decide', 'whether to take the contract job');
+    expect(lines(d, id).slice(0, 2)).toEqual(['State it as a choice between things you can do', 'Weigh the options [with whether to take the contract job as decision]']);
+    expect(asksWhenRun(d, id)).not.toContain('decision');
+  });
+
+  it('only what matters typed: the options are still gathered, from the decision', () => {
+    const { d, id } = compose('decide', 'whether to take the contract job', [['options', ''], ['tests', 'money']]);
+    expect(lines(d, id).slice(0, 3)).toEqual(['State it as a choice between things you can do', 'Gather options [with whether to take the contract job as problem]', 'Choose [with money as tests]']);
+    expect(asksWhenRun(d, id)).toEqual([]);
+  });
+});
+
+describe('P-116: Make it’s follow-up, "Try each of these, or pick one now?" (B-19 journey 3)', () => {
+  it('Try each keeps the for each over the options; Pick one now goes straight to Choose', () => {
+    const each = compose('make', 'a zine about my street', [...ZINE, ['try', 'each']]);
+    expect(lines(each.d, each.id)[1]).toBe('For each option in {options}');
+    const one = compose('make', 'a zine about my street', [...ZINE, ['try', 'one']]);
+    expect(lines(one.d, one.id).slice(0, 2)).toEqual(['so neighbours notice the street', 'Choose [with 12 pages, printed and left at five doors as tests; with photocopy, risograph and hand-drawn as options]']);
+    runAll(savedAndValid(one.d, one.id), one.id);
+    expect(ended).toBe(true);
+  });
+});
+
+describe('P-116: answers read naturally through the template’s steps (slice 1, decision 3)', () => {
+  it('Make it, only what it is for answered: done and the options are worked out for the thing typed, not the purpose', () => {
+    const { d, id } = compose('make', 'a zine about my street', [['for', 'so neighbours notice the street']]);
+    expect(lines(d, id).slice(0, 3)).toEqual(['so neighbours notice the street', 'Say what done is [with a zine about my street as work]', 'Gather options [with a zine about my street as problem]']);
+    const s = runAll(savedAndValid(d, id), id);
+    expect(s).toContain('List what must be true for a zine about my street to be done');
+    expect(s).toContain('List every option for a zine about my street that comes, judging none');
+    expect(s.join('\n')).not.toContain('so neighbours notice the street for it');
+  });
+  it('a thing that cannot be said back is "it"', () => {
+    const { d, id } = compose('make', 'build a shed', [['for', 'storage']]);
+    expect(lines(d, id)[1]).toBe('Say what done is [with it as work]');
+    expect(runAll(savedAndValid(d, id), id)).toContain('List what must be true for it to be done');
+  });
+});
+
+describe('P-116: Skip at any question of the new starts leaves a valid routine', () => {
+  const cases: [StartKey, string, [string, string][]][] = [
+    ['learn', 'drawing hands', [['aim', 'draw a hand'], ['parts', 'fingers'], ['more', 'all'], ['topics', 'anatomy']]],
+    ['find', 'why my mixes sound thin', [['guess', 'the low end'], ['sources', 'the forum'], ['more', 'all']]],
+    ['decide', 'whether to move', [['options', 'move\nstay'], ['tests', 'cost']]],
+  ];
+  for (const [start, typed, answers] of cases)
+    for (let k = 0; k <= answers.length; k++)
+      it(`${start}, skipped after ${k} answer(s): it saves, reads back through the import check, and runs to its end`, () => {
+        const { d, id } = compose(start, typed, answers.slice(0, k));
+        runAll(savedAndValid(d, id), id);
+        expect(ended, 'the run reached its end').toBe(true);
+      });
+});
+
+describe('P-116: Continue says what it added, or left out', () => {
+  it('counts in the question’s words; a left-out part by name; a follow-up says nothing', () => {
+    const [, parts, more, topics] = startOf('learn').asks;
+    expect(addedWords(parts, 'a\nb')).toBe('Added 2 parts');
+    expect(addedWords(topics, 'a')).toBe('Added 1 topic');
+    expect(addedWords(topics, '')).toBe('Left out Study');
+    expect(addedWords(parts, ' ')).toBe('Left out Practise');
+    expect(addedWords(more, 'all')).toBe('');
+    expect(addedWords(startOf('find').asks[1], 'a\nb')).toBe('Added 2 places to look');
+    expect(addedWords(startOf('decide').asks[0], 'a\nb')).toBe('Added 2 options');
+    expect(addedWords(startOf('decide').asks[1], 'a\nb')).toBe('Added 2 things that matter');
+    expect(addedWords(startOf('find').asks[0], 'the low end')).toBe('Added “the low end”');
   });
 });

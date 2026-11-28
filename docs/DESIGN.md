@@ -364,7 +364,12 @@ paused** — nothing else: Plan is a view, not a state, and "planning" is never 
   stands, read-only; **Continue** (filled) writes the answer into the routine's draft at once, in the person's words (several
   lines: a list kept in the routine); **Skip the rest** (the right side door) and ⌂ Home keep what is typed; it ends in Plan in
   Edit, the draft unsaved, with "Made “X”" and its Undo. Never from the runner; not remembered (its address opens the routine's
-  Plan). Learn it, Find out and Decide go straight to Plan for now (their questions: B-19 slice 2).
+  Plan). *(P-116, B-19 slice 2: was "Learn it, Find out and Decide go straight to Plan for now".)* Every start asks; where an
+  answer is a list, a plain follow-up may come next — "Is that all of them, or will you find more as you go?" (**That's all** ·
+  **I'll find more**: whether the loop keeps its step that adjusts the list), "Try each of these, or pick one now?" (**Try
+  each** · **Pick one now**) — its two answers outlined under the question, none filled, no Continue. Under Learn it, an empty
+  answer about parts or topics leaves Practise or Study out. Find out's question and Decide's decision are what was typed:
+  the steps say "it", and they are never asked when run (Find out's leads go to "Find out more", a copy of the template).
 - **My routines** *(built, P-97; route `/go/routines`)*: every named routine that is not removed, **A–Z** by
   letter alone (case and accents never move a name: "apple pie" before "Apply…", "Éclair" with the E's), under
   **letter headings** (a name starting with anything else, "#"). The top is context: **⌂ Home**, the one way out,

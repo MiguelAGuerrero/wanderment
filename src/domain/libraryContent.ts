@@ -88,7 +88,8 @@ export const LIBRARY_DEFS: LibraryDef[] = [
     heading: 'To check your work',
     for: 'Deciding what finished looks like',
     gives: ['standard'],
-    steps: ['List what must be true of {work} for it to be done >standard', 'Strike what would be nice and is not needed >standard', 'Reword each so you could check it by looking >standard'],
+    // (P-116: "for {work} to be done", so a work given as words reads in it — "for it to be done", "for a zine about my street to be done".)
+    steps: ['List what must be true for {work} to be done >standard', 'Strike what would be nice and is not needed >standard', 'Reword each so you could check it by looking >standard'],
   },
   {
     id: 'lib-check-mend',
@@ -148,7 +149,8 @@ export const LIBRARY_DEFS: LibraryDef[] = [
     for: 'Widening the choices before you pick',
     gives: ['options'],
     steps: [
-      'List every answer to {problem} that comes, judging none >options',
+      // (P-116: "every option for {problem}", so a problem given as words reads in it — "for whether to take the contract job".)
+      'List every option for {problem} that comes, judging none >options',
       'State {problem} with its particulars taken out >bare problem',
       'Add what is done about this elsewhere: {bare problem} >options',
       'Add leaving things as they are, and one you would not pick first >options',

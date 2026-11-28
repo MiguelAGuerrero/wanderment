@@ -18,6 +18,18 @@ Led to: <P-## / brief B-## / nothing yet>
 
 ---
 
+## 2026-11-28 — "There's no queue yet": push steps, one-off tasks, read as a queue
+"proceed. And I also noticed that there's no queue yet."
+Asked what was missing from Home as one queue (P-100), chose: push single steps, one-off tasks, and look
+like a queue. Then:
+- Push: "Next step of anything" — ↑ Queue on a routine (My routines, Plan, the library), a call or an In
+  any order part puts the one step that would be done next (depth-first leaf) on the queue; a routine not
+  running starts a paused run behind it.
+- One-off: "Field at queue's end" — Home's queue ends with an "Add to the queue" field; Return adds a plain
+  task belonging to no routine; Done takes it off; it drags like any row.
+- Look: "\"Up next\" heading" — a heading over the list, the top row marked as next.
+Led to: P-117. Also "proceed" → P-116 (composer slice 2).
+
 ## 2026-11-28 — Plan changes need a confirm: Edit, then Save or Cancel
 "So I noticed that all changes to a routine are final, and there's no confirmation or save step to ensure
 that you don't accidentally change something, like drag a step out of place."

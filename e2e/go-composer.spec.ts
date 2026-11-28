@@ -5,6 +5,9 @@
  * draft, with "Made “<name>”" and one Undo. Each *Done when* line of slice 1 is a test here (marked "Done when N"), at
  * 390 × 844 and at 195 × 422 (a 390 px phone at 200 %). Expected values come from B-19 (journeys 1, 2, 2a, 4, 5, its
  * "Answered by the owner"), the UI audit (.polish/current/P-114/ui-audit.md) and DESIGN.md — never from running the code.
+ *
+ * P-116 (B-19 slice 2): Learn it, Find out and Decide ask their questions, with Journey 3's plain follow-ups; each of its
+ * *Done when* lines is a test below (marked "P-116 Done when N"), at both sizes.
  */
 import { AxeBuilder } from '@axe-core/playwright';
 import { Locator, Page } from '@playwright/test';
@@ -80,6 +83,7 @@ const composer = (page: Page) => {
     screen,
     title: screen.getByRole('heading', { level: 1 }),
     question: screen.getByTestId('go-compose-question'),
+    choice: (label: string) => screen.getByTestId('go-compose-choice').filter({ hasText: label }),
     field: screen.getByTestId('go-compose-field'),
     go: screen.getByTestId('go-compose-continue'),
     skip: screen.getByTestId('go-compose-skip'),
@@ -90,7 +94,7 @@ const composer = (page: Page) => {
   };
 };
 /** Typed, then a start chosen: the composer on its first question. */
-async function compose(page: Page, typed: string, start: 'make' | 'work') {
+async function compose(page: Page, typed: string, start: 'make' | 'work' | 'learn' | 'find' | 'decide') {
   const s = await openNew(page);
   await s.field.fill(typed);
   await s.start(start).click();
@@ -103,6 +107,36 @@ async function storedRoutine(page: Page, name: string) {
   const r = Object.values(data.routines).find((x) => x.words === name)!;
   const blocks = (r?.items ?? []).flatMap((i) => (i.ref && data.routines[i.ref]?.named === false ? [data.routines[i.ref]] : []));
   return { r, data, kept: blocks.map((b) => (b.each as { kept?: string[] } | undefined)?.kept).filter(Boolean) };
+}
+type Stored = Awaited<ReturnType<typeof exported>>;
+/** Every sequence the routine holds (its blocks and parts, all the way down — never another routine), each once. */
+function bodyOf(data: Stored, id: string) {
+  const out: Stored['routines'][string][] = [];
+  const walk = (x: string) => {
+    for (const i of data.routines[x]?.items ?? []) {
+      const sub = i.ref ? data.routines[i.ref] : undefined;
+      if (sub && sub.named === false && !out.includes(sub)) {
+        out.push(sub);
+        walk(sub.id);
+      }
+    }
+  };
+  walk(id);
+  return out;
+}
+/** P-116: the routine as stored — its In any order parts by name, its kept lists, and every step's words inside it. */
+async function storedBody(page: Page, name: string) {
+  const { r, data } = await storedRoutine(page, name);
+  const body = bodyOf(data, r.id);
+  const anyRows = body.filter((b) => (b as { any?: boolean }).any).flatMap((b) => b.items ?? []);
+  return {
+    r,
+    data,
+    parts: anyRows.map((i) => data.routines[i.ref!]?.words),
+    kept: body.map((b) => (b.each as { kept?: string[] } | undefined)?.kept).filter(Boolean),
+    steps: [r, ...body].flatMap((b) => (b.items ?? []).flatMap((i) => (i.text !== undefined ? [i.text] : []))),
+    calls: [r, ...body].flatMap((b) => (b.items ?? []).flatMap((i) => (i.ref && data.routines[i.ref]?.named !== false ? [i as typeof i & { with?: unknown[] }] : []))),
+  };
 }
 
 for (const size of [
@@ -176,6 +210,9 @@ for (const size of [
       await c.field.fill('photocopy\nrisograph\nhand-drawn');
       await expectSizes(page, c.screen, 1);
       await c.go.click();
+      // (P-116, rewritten: was straight to Plan — the ways are a list, so the plain follow-up comes first; Try each keeps them.)
+      await expect(c.question).toHaveText('Try each of these, or pick one now?');
+      await c.choice('Try each').click();
       // Plan, in Edit, the answers an unsaved draft; "Made “…”" with its Undo.
       const p = plan(page);
       await expect(p.title).toHaveText('Make a zine about my street');
@@ -339,6 +376,180 @@ for (const size of [
       await c.out.click();
       await expect(routines(page).row('Redo my CV')).toHaveCount(1);
       await expect(routines(page).notice).toContainText('Made “Redo my CV”');
+    });
+
+    // ───────── P-116 (B-19 slice 2) ─────────
+
+    test('P-116 Done when 1: Learn it asks its questions, the second carrying a short subject; its answers are the routine’s, verbatim', async ({ page }) => {
+      await startGo(page, [], 'home', [MORNING]);
+      const c = await compose(page, 'drawing hands', 'learn');
+      await expect(c.title).toHaveText('Learn drawing hands');
+      await expect(c.question).toHaveText('What do you want to be able to do?');
+      await expect(c.field).toHaveAccessibleName('What do you want to be able to do?');
+      await expect(c.field).toBeFocused();
+      await expectSizes(page, c.screen, 1);
+      await c.field.fill('draw a hand from memory');
+      await c.go.click();
+      await expect(c.question).toHaveText('What parts of drawing hands could you practise on their own?');
+      await expect(c.words.first()).toHaveText('draw a hand from memory');
+      await c.field.fill('proportions\nfingers');
+      await c.go.click();
+      await expect(c.said).toHaveText('Added 2 parts');
+      await expect(c.question).toHaveText('Is that all of them, or will you find more as you go?');
+      await c.choice('I’ll find more').click();
+      await expect(c.question).toHaveText('Is there anything to study as well?');
+      await c.field.fill('anatomy of the hand');
+      await c.go.click();
+      const p = plan(page);
+      await expect(p.title).toHaveText('Learn drawing hands');
+      await expect(p.save).toBeVisible();
+      await expect(p.notice).toContainText('Made “Learn drawing hands”');
+      await savePlan(page);
+      const b = await storedBody(page, 'Learn drawing hands');
+      expect(b.r.items![0].text).toBe('draw a hand from memory');
+      expect(b.parts).toEqual(['Practise', 'Study', 'Use it']);
+      expect(b.kept).toEqual([['proportions', 'fingers'], ['anatomy of the hand'], []]);
+    });
+
+    test('P-116 Done when 2: the follow-up “Is that all of them, or will you find more as you go?” — I’ll find more adds the step that adjusts the list; That’s all does not', async ({ page }) => {
+      await startGo(page, [], 'home', [MORNING]);
+      const ADJUST = 'Add what you still can’t do, from {faults}';
+      for (const [typed, label, adjusts] of [
+        ['drawing hands', 'I’ll find more', true],
+        ['the guitar', 'That’s all', false],
+      ] as const) {
+        const c = await compose(page, typed, 'learn');
+        await c.go.click();
+        await c.field.fill('chords\nstrumming');
+        await c.go.click();
+        await expect(c.question).toHaveText('Is that all of them, or will you find more as you go?');
+        // Two answers, outlined, the first focused; no field and no Continue — nothing is filled (UI audit 4: a quick
+        // second tap where Continue was answers nothing).
+        await expect(c.screen.getByTestId('go-compose-choice')).toHaveText(['That’s all', 'I’ll find more']);
+        await expect(c.choice('That’s all')).toBeFocused();
+        await expect(c.screen.getByRole('group', { name: 'Is that all of them, or will you find more as you go?' })).toBeVisible();
+        await expect(c.field).toHaveCount(0);
+        await expect(c.go).toHaveCount(0);
+        await expect(c.skip).toBeVisible();
+        await expectSizes(page, c.screen, 0);
+        await noSerious(page);
+        await c.choice(label).click();
+        await expect(c.question).toHaveText('Is there anything to study as well?');
+        await c.skip.click();
+        await savePlan(page);
+        const b = await storedBody(page, typed === 'the guitar' ? 'Learn the guitar' : 'Learn drawing hands');
+        expect(b.kept[0]).toEqual(['chords', 'strumming']);
+        expect(b.steps.includes(ADJUST), `${label}: the step that adjusts the list`).toBe(adjusts);
+        await openGo(page);
+      }
+      // Find out: the same follow-up after where to look first.
+      const c = await compose(page, 'why my mixes sound thin', 'find');
+      await c.go.click();
+      await c.field.fill('a mixing book\nthe forum');
+      await c.go.click();
+      await expect(c.said).toHaveText('Added 2 places to look');
+      await expect(c.question).toHaveText('Is that all of them, or will you find more as you go?');
+      await c.choice('That’s all').click();
+      await savePlan(page);
+      const b = await storedBody(page, 'Find out why my mixes sound thin');
+      expect(b.kept).toEqual([['a mixing book', 'the forum']]);
+      expect(b.steps.some((t) => t.startsWith('Mark it with how far to trust it'))).toBe(false);
+    });
+
+    test('P-116 Done when 3 and 4: an empty answer leaves its part out — "Learn it" with no topics typed makes no Study part; with no list typed no follow-up is asked', async ({ page }) => {
+      await startGo(page, [], 'home', [MORNING]);
+      const c = await compose(page, 'play piano', 'learn');
+      await expect(c.title).toHaveText('Learn to play piano');
+      await c.field.fill('play a song for my mum');
+      await c.go.click();
+      // (A plain verb: the plain question — "parts of play piano" would not read.)
+      await expect(c.question).toHaveText('What parts could you practise on their own?');
+      await c.field.fill('scales');
+      await c.go.click();
+      await c.choice('That’s all').click();
+      await expect(c.question).toHaveText('Is there anything to study as well?');
+      // Nothing typed, Continue: Study is left out, said, and it ends in Plan.
+      await c.go.click();
+      await expect(plan(page).title).toHaveText('Learn to play piano');
+      await expect(plan(page).screen.getByText('Study', { exact: true })).toHaveCount(0);
+      await savePlan(page);
+      let b = await storedBody(page, 'Learn to play piano');
+      expect(b.parts).toEqual(['Practise', 'Use it']);
+      expect(b.steps.join('\n')).not.toContain('topic');
+      // No parts typed: no Practise, and no follow-up (it is asked only after a list).
+      await openGo(page);
+      const d = await compose(page, 'Spanish', 'learn');
+      await d.go.click();
+      await expect(d.question).toHaveText('What parts of Spanish could you practise on their own?');
+      await d.go.click();
+      await expect(d.said).toHaveText('Left out Practise');
+      await expect(d.question).toHaveText('Is there anything to study as well?');
+      await d.field.fill('the subjunctive');
+      await d.go.click();
+      await savePlan(page);
+      b = await storedBody(page, 'Learn Spanish');
+      expect(b.parts).toEqual(['Study', 'Use it']);
+      expect(b.kept).toEqual([['the subjunctive'], []]);
+    });
+
+    test('P-116 Done when 1 and 5: Find out and Decide ask their questions; the question and the decision are what was typed, never asked when run', async ({ page }) => {
+      await startGo(page, [], 'home', [MORNING]);
+      let c = await compose(page, 'why my mixes sound thin', 'find');
+      await expect(c.title).toHaveText('Find out why my mixes sound thin');
+      await expect(c.question).toHaveText('What do you think the answer is?');
+      await expect(c.field).toHaveAttribute('placeholder', 'Your best guess');
+      await c.field.fill('the low end is cut');
+      await c.go.click();
+      await expect(c.question).toHaveText('Where would you look first?');
+      await expect(c.words.first()).toHaveText('the low end is cut');
+      await expect(c.words.nth(1)).toHaveText('Find what bears on it');
+      await expectSizes(page, c.screen, 1);
+      await noSerious(page);
+      await c.skip.click();
+      await savePlan(page);
+      // Started: the first step is the guess; the step that read {question} says "it" and asks nothing.
+      await plan(page).forward.click();
+      const r = runner(page);
+      await expect(r.words).toHaveText('the low end is cut');
+      await r.next.click();
+      await expect(r.words).toHaveText('Find what bears on it');
+      await expect(r.field('question')).toHaveCount(0);
+      await r.pause.click();
+      await page.getByTestId('go-pause-confirm').click();
+
+      c = await compose(page, 'whether to take the contract job', 'decide');
+      await expect(c.title).toHaveText('Decide whether to take the contract job');
+      await expect(c.question).toHaveText('What are you choosing between?');
+      await expect(c.field).toHaveAttribute('placeholder', 'One per line');
+      await c.field.fill('take the contract job\nstay where I am');
+      await c.go.click();
+      await expect(c.said).toHaveText('Added 2 options');
+      await expect(c.question).toHaveText('What matters to you in this choice?');
+      await c.field.fill('money\ntime with family');
+      await expectSizes(page, c.screen, 1);
+      await c.go.click();
+      await savePlan(page);
+      const b = await storedBody(page, 'Decide whether to take the contract job');
+      const choose = b.calls.find((i) => b.data.routines[i.ref!]?.words === 'Choose')!;
+      expect(choose.with).toEqual(expect.arrayContaining([{ input: 'options', typed: 'take the contract job and stay where I am' }, { input: 'tests', typed: 'money and time with family' }]));
+      expect(JSON.stringify(b.r)).not.toContain('{decision}');
+    });
+
+    test('P-116: Make it’s follow-up — Pick one now goes straight to Choose', async ({ page }) => {
+      await startGo(page, [], 'home', [MORNING]);
+      const c = await compose(page, 'a kite', 'make');
+      await c.go.click();
+      await c.go.click();
+      await c.field.fill('paper\nplastic');
+      await c.go.click();
+      await expect(c.question).toHaveText('Try each of these, or pick one now?');
+      await expect(c.screen.getByTestId('go-compose-choice')).toHaveText(['Try each', 'Pick one now']);
+      await expectSizes(page, c.screen, 0);
+      await c.choice('Pick one now').click();
+      await savePlan(page);
+      const b = await storedBody(page, 'Make a kite');
+      expect(b.kept).toEqual([]);
+      expect(b.calls.find((i) => b.data.routines[i.ref!]?.words === 'Choose')!.with).toContainEqual({ input: 'options', typed: 'paper and plastic' });
     });
   });
 }
