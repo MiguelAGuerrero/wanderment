@@ -1,5 +1,5 @@
 # B-20 — Executions kept apart from routines; an optional outcome
-**Status:** go (smaller version, owner 2026-11-28) · **Decision:** D-## (to be added to ROADMAP) · **Theme:** Written by running, Trust · **Date:** 2026-11-28
+**Status:** go (smaller version, owner 2026-11-28); slice 1 built 2026-11-29 · **Decision:** D-## (to be added to ROADMAP) · **Theme:** Written by running, Trust · **Date:** 2026-11-28
 
 ## The problem, in the owner's terms
 A routine says how to do something. A run is one time of doing it, with its own inputs and what it
@@ -65,6 +65,10 @@ Not run. Planned as a no-code pass after slice 1 (see Slices).
    *Design choice for the builder:* whether to snapshot at the end only, or append a record as the
    run goes. Recommend appending the values as they are given (so cleared ones are not lost) and
    snapshotting the routines at the end. A named Revision is not needed in this version.
+   *Built (2026-11-29):* values and pause notes are appended as given and the routines are copied once at the end, in
+   `run.record` (a field of the run's body; no `DATA_VERSION` change, an unreadable record is kept and never written over);
+   each part is capped (routines 64000 characters, values 64000, notes 16000) and what is left out is named, not counted;
+   a one-off task keeps none. No screen shows it yet.
 2. **Looking back (M).** The list and a run's record, as above. *Done when:* both are reachable
    by keyboard and screen reader, work with no network, and show no counts.
 3. **Outcome (S–M).** An optional line on a routine, in words, set in Plan and in the New wizard

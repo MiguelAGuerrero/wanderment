@@ -23,6 +23,7 @@
  */
 import { normalizeName } from './model';
 import { placesWritable, tidyPlaceText } from './places';
+import { loggedValue, withNote, withoutValue, withSnapshot, withValue } from './record';
 import { tagsOf, tagsWritable } from './tags';
 import { Data, Id, Routine, Run } from './types';
 import { capValue, isEntry, isName, joinItems, MAX_ITEMS, MAX_VALUES, nameKey, namesIn, parseWords, readValues, renameIn, tidyName, ValueEntry } from './values';
@@ -2156,14 +2157,19 @@ function collectRound(data: Data, runId: Id, from: Frame[], level: number, env: 
 }
 
 /** Values added to a run's own (a new one past MAX_VALUES is left out: its step asks). */
-function addValues(data: Data, runId: Id, add: ValueEntry[]): Data {
+function addValues(data: Data, runId: Id, add: ValueEntry[], log?: Frame[]): Data {
   if (!add.length) return data;
   const raw = own(data.runs, runId)!;
   if (raw.values !== undefined && !Array.isArray(raw.values)) return data;
   const values: unknown[] = Array.isArray(raw.values) ? [...raw.values] : [];
   let n = readValues(values).length;
-  for (const e of add) if (n < MAX_VALUES && ++n) values.push(e);
-  return putRun(data, patched(raw, { values }));
+  let run = patched(raw, { values });
+  for (const e of add)
+    if (n < MAX_VALUES && ++n) {
+      values.push(e);
+      if (log) run = withValue(run, loggedValue(e, log, e.level));
+    }
+  return putRun(data, run);
 }
 
 // ───────── moving ─────────
@@ -2578,9 +2584,25 @@ function moved(data: Data, l: Loaded, to: { frames: Frame[]; popped?: Frame[]; a
   return done(next, { said: said ?? (names.length ? { kind: 'finished', names } : to.asking ? { kind: 'edge' } : undefined), ...(folded !== undefined && { folded }) });
 }
 
+/** B-20: the routines a run touched, root first then breadth first: its routine, the routines its levels are in, and every routine their rows call or hold. Each once. */
+function recordRoutines(data: Data, routineId: Id, frames: Frame[]): Routine[] {
+  const seen = new Set<Id>();
+  const out: Routine[] = [];
+  const queue: Id[] = [routineId, ...frames.map((f) => f.seq)];
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i];
+    const r = text(id) ? own(data.routines, id) : undefined;
+    if (!isObject(r) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(r);
+    for (const item of rawItems(r)) if (isItem(item) && isRef(item)) queue.push(item.ref);
+  }
+  return out;
+}
+
 /** The run ends: by Done at the top, or by itself. Its place stays as it was. */
 function end(data: Data, l: Loaded, by: 'done' | 'finished', env: Env, keepNote = false): Result {
-  const record = patched(l.raw, {
+  const ended = patched(l.raw, {
     ...(l.at.repaired && { frames: l.at.frames }),
     endedAt: env.now,
     endedBy: by,
@@ -2590,6 +2612,8 @@ function end(data: Data, l: Loaded, by: 'done' | 'finished', env: Env, keepNote 
     ...(!keepNote && { reason: undefined }),
     mode: undefined,
   });
+  // B-20: the record apart from the routine (a one-off task keeps none).
+  const record = readRoutine(data, l.run.routineId)?.task ? ended : withSnapshot(ended, recordRoutines(data, l.run.routineId, l.at.frames), keepNote ? l.raw.reason : undefined, env.now);
   const next = setStatus(putRun(data, record), l.run.id, undefined);
   return done(next, { said: { kind: 'ended', name: readRoutine(data, l.run.routineId)?.words ?? '' } });
 }
@@ -2692,7 +2716,7 @@ function pause(data: Data, runId: Id, why: string | undefined, env: Env): Result
   const l = load(data, runId);
   if (typeof l === 'string') return refuse(data, l);
   const reason = text(why) ? why.trim() || undefined : l.raw.reason;
-  return done(setStatus(putRun(data, patched(l.raw, { touchedAt: env.now, reason })), runId, 'paused'));
+  return done(setStatus(putRun(data, withNote(patched(l.raw, { touchedAt: env.now, reason }), l.raw.reason, text(reason) ? reason : undefined, env.now)), runId, 'paused'));
 }
 
 /** The reason edited in place: kept as typed (the field is bound to it); blank deletes it. Nothing else changes. */
@@ -2700,7 +2724,7 @@ function setReason(data: Data, runId: Id, typed: string): Result {
   const l = load(data, runId);
   if (typeof l === 'string') return refuse(data, l);
   const reason = text(typed) && typed.trim() ? typed : undefined;
-  return done(reason === l.raw.reason ? data : putRun(data, patched(l.raw, { reason })));
+  return done(reason === l.raw.reason ? data : putRun(data, withNote(patched(l.raw, { reason }), l.raw.reason, reason, typeof l.raw.touchedAt === 'string' ? l.raw.touchedAt : l.raw.startedAt)));
 }
 
 /** Execution_Label: tidied and capped at 60 characters; none (no field) when empty. Only this run is written. */
@@ -2766,7 +2790,7 @@ function next(data: Data, runId: Id, env: Env, owed?: Given[]): Result {
       add.push({ name, items: each.length ? each : [capValue(o.text)], level: scope, seq: l.at.frames[scope].seq, item: item.id, words: wordsOf(data, l.run, item), at: env.now });
     }
     if (add.length) {
-      const given = addValues(data, runId, add);
+      const given = addValues(data, runId, add, l.at.frames);
       const r = next(given, runId, env);
       return r.ok ? r : refuse(data, r.reason ?? 'cannot');
     }
@@ -2809,7 +2833,7 @@ function doneWith(data: Data, runId: Id, env: Env, whole?: true, owed?: { name: 
     if (after.values.some((v) => v.level === scope && v.seq === below[scope].seq && nameKey(v.name) === nameKey(name)) || add.some((a) => nameKey(a.name) === nameKey(name))) continue;
     add.push({ name, items: [capValue(o.text)], level: scope, seq: below[scope].seq, item: row.id, words: wordsOf(data, l.run, row), at: env.now });
   }
-  return { ...r, data: addValues(r.data, runId, add) };
+  return { ...r, data: addValues(r.data, runId, add, l.at.frames) };
 }
 
 function leaveLevel(data: Data, runId: Id, env: Env, whole?: true): Result {
@@ -3894,8 +3918,11 @@ function setValue(data: Data, runId: Id, typedName: string, typedText: string, i
   const fresh = !had;
   had ??= copied && { ...copied, level, seq: frames[level].seq };
   let values: unknown[];
+  let logged: (r: Run) => Run;
   if (!typed.trim()) {
     if (fresh) return done(data);
+    const gone = had!;
+    logged = (r) => withoutValue(r, loggedValue(gone, frames, level));
     values = stored.filter((v) => !mine(v));
   } else {
     if (fresh && readValues(stored).length >= MAX_VALUES) return refuse(data, 'cannot');
@@ -3927,8 +3954,9 @@ function setValue(data: Data, runId: Id, typedName: string, typedText: string, i
       }
     }
     if (!put) values.push(entry);
+    logged = (r) => withValue(r, loggedValue(entry, frames, level));
   }
-  return done(putRun(data, patched(l.raw, { values: values.length ? values : undefined })));
+  return done(putRun(data, logged(patched(l.raw, { values: values.length ? values : undefined }))));
 }
 
 /**

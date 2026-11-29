@@ -533,7 +533,7 @@ describe('handing the data over to another tab and taking it back', () => {
     expect(now.settings).toEqual(NEW.settings);
     expect(now.data.threads).toEqual(there.threads);
     expect(now.data.activities).toEqual(there.activities);
-    expect(now.data.runs['new-002']).toEqual({ ...NEW.data.runs['new-002'], reason: 'the doorbell' });
+    expect(now.data.runs['new-002']).toEqual({ ...NEW.data.runs['new-002'], reason: 'the doorbell', record: { v: 1, notes: [{ at: '2026-11-20T18:10:00.000Z', text: 'the doorbell' }] } });
     expect(now.data.runs['new-011']).toEqual(NEW.data.runs['new-011']);
     expect(now.data.routines).toMatchObject(NEW.data.routines);
     expect(Object.keys(now.data.routines)).toHaveLength(4);

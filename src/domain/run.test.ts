@@ -518,7 +518,8 @@ describe('Pause / Resume / Home', () => {
     expect(at(d, id)).toEqual(['R:a:1']);
     const cleared = ok(d, { kind: 'reason', runId: id, text: '  ' }).data;
     expect('reason' in cleared.runs[id]).toBe(false);
-    expect(json(cleared.runs[id])).toEqual(json({ ...d.runs[id], reason: undefined }));
+    // (B-20: the pause note's log follows the note; only the record differs.)
+    expect(json({ ...cleared.runs[id], record: undefined })).toEqual(json({ ...d.runs[id], record: undefined, reason: undefined }));
   });
 
   it('the reason lives through Resume until the first verb that moves the place, and each such verb drops it', () => {

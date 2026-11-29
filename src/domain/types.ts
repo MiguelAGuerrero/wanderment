@@ -75,6 +75,8 @@ export interface Run {
   /** Execution_Label: 1–60 trimmed characters that tell this run from other open runs of the same
    *  routine. Absent when none was given; no field is written for "no label". */
   label?: string;
+  /** B-20: the execution record an ended run keeps apart from its routine (see record.ts). Absent for every run before it. */
+  record?: unknown;
   [field: string]: unknown;
 }
 

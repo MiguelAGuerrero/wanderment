@@ -1,0 +1,92 @@
+{
+  "b20-012": {
+    "id": "b20-012",
+    "routineId": "b20-004",
+    "startedAt": "2026-11-29T09:51:00.000Z",
+    "endedAt": "2026-11-29T10:12:00.000Z",
+    "frames": [
+      {
+        "seq": "b20-004",
+        "at": "b20-007",
+        "round": 1
+      }
+    ],
+    "changes": [],
+    "touchedAt": "2026-11-29T10:12:00.000Z",
+    "endedBy": "finished",
+    "values": [
+      {
+        "name": "date",
+        "items": [
+          "Friday"
+        ],
+        "level": 0,
+        "seq": "b20-004",
+        "item": "b20-005",
+        "words": "Choose a date",
+        "at": "2026-11-29T09:54:00.000Z"
+      },
+      {
+        "name": "bags",
+        "level": 0,
+        "seq": "b20-004",
+        "item": "b20-006",
+        "words": "Pack",
+        "at": "2026-11-29T10:09:00.000Z",
+        "items": [
+          "two"
+        ],
+        "givers": [
+          {
+            "by": "b20-006",
+            "item": "b20-002"
+          }
+        ]
+      }
+    ]
+  },
+  "b20-013": {
+    "id": "b20-013",
+    "routineId": "new-010",
+    "startedAt": "2026-11-29T10:15:00.000Z",
+    "endedAt": "2026-11-29T10:21:00.000Z",
+    "frames": [
+      {
+        "seq": "new-010",
+        "at": "new-012",
+        "round": 1
+      }
+    ],
+    "changes": [],
+    "reason": "the phone rang",
+    "touchedAt": "2026-11-29T10:21:00.000Z",
+    "endedBy": "done",
+    "values": []
+  },
+  "b20-later-ended": {
+    "id": "b20-later-ended",
+    "routineId": "new-010",
+    "startedAt": "2026-11-29T09:30:00.000Z",
+    "endedAt": "2026-11-29T09:30:00.000Z",
+    "frames": [
+      {
+        "seq": "new-010",
+        "at": "new-012",
+        "round": 1
+      }
+    ],
+    "changes": [],
+    "touchedAt": "2026-11-29T09:30:00.000Z",
+    "endedBy": "done",
+    "values": []
+  },
+  "ids": {
+    "ship": "b20-004",
+    "pack": "b20-001",
+    "tidy": "new-010",
+    "water": "p94-001",
+    "r1": "b20-012",
+    "r2": "b20-013",
+    "r3": "b20-014"
+  }
+}

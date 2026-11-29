@@ -348,6 +348,19 @@ paused** — nothing else: Plan is a view, not a state, and "planning" is never 
   - **Search** offers a row for each open run that matches (on its label, as on the routine's name, step and pause
     note): **Resume**, or **Plan** for a run resting at the edge. A routine whose name matches also gets one
     **Start** row, matched on its name only (a routine with no open run has just its idle tile's Start).
+  - **A run's record** *(B-20 slice 1; kept, not shown anywhere yet)*: a run that ends keeps a record apart from its
+    routine, in the run's own stored body (`run.record`; no table, no `DATA_VERSION` change): **the routines it
+    touched as they read when it ended** (its own, the ones its levels were in, and every routine its rows call or
+    hold, nested ones too, each once, without a draft); **every value given, and where** (the levels it was typed at),
+    including ones a for each round, Start over or a Jump later took away from the run; **its pause notes**. Values and
+    notes are added as they are given (typing over a value replaces its entry; blanking it by hand removes it); the
+    routines are copied once, at the end. Editing, renaming or removing a routine afterwards never changes a record.
+    A one-off task keeps none; a run that ended before this keeps none and reads exactly as before. **No counts and no
+    totals** are stored or shown. **Size:** each part has a limit (routines 64000 characters, values 64000, notes
+    16000, a note 2000); at it, later items are left out whole (never cut in half), the part is named in the record's
+    `cut` (names only), and nothing is refused: the run still ends. A record in a shape this version cannot read (a
+    later `v`, or a part that is not a list) is kept bit for bit and never written over: read as no record, left in
+    export, import, backup and hand-over. Looking back (the list and the record view) is **not built**.
   - **Remove** is refused while the routine has any open run; the notice says how many remain ("2 runs of it are
     still open."). Ending a run asks first, naming the routine and label.
 - **Home is one queue** *(built; P-96, P-101, P-97; P-100, the owner: "The home view should really be a queue. Any
@@ -636,8 +649,9 @@ paused** — nothing else: Plan is a view, not a state, and "planning" is never 
   ("Make a routine from here…"), "Also in" for a routine used elsewhere, more than
   one Undo, adding "Repeat from here" to a routine nested as a step from its
   parent's Plan.
-- **Designed, not built yet:** *(Your routines is built as My routines, P-97.)* Looking back ("a set, not a log": one line per ended
-  run), the Map of a tile's contents, the leaving ask for things still waited on ("Still waiting" /
+- **Designed, not built yet:** *(Your routines is built as My routines, P-97.)* Looking back (the list of a routine's ended runs and a run's
+  record view; **what is kept is built**, see *A run's record*, below it in **Several runs of one routine**; the owner ruled for a record per ended run, "a set, not a log": words and dates, no
+  counts, no totals), the Map of a tile's contents, the leaving ask for things still waited on ("Still waiting" /
   "Let it go"), "Stop waiting for this". **Erase everything is not built and not decided** as an
   item; build none of these without their roadmap item.
 
