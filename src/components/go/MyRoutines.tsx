@@ -57,8 +57,8 @@ export function rowLine(r: Pick<RoutineRow, 'tags' | 'gives' | 'asks' | 'going'>
   return [goingWords(r), tagWords(r.tags), r.gives.length ? `gives ${names(r.gives)}` : '', r.asks.length ? `asks ${names(r.asks)}` : ''].filter(Boolean).join(' · ');
 }
 
-/** The Remove the engine refused: how many open runs of the routine remain, and what to do. */
-const stillGoing = (n: number) => `${n === 1 ? '1 run of it is' : `${n} runs of it are`} still open. End ${n === 1 ? 'it' : 'them'} first, from home.`;
+/** The Remove the engine refused: how many open runs of the routine remain. */
+const stillGoing = (n: number) => `${n === 1 ? '1 run of it is' : `${n} runs of it are`} still open.`;
 
 export function MyRoutines() {
   const data = useStore((s) => s.data);

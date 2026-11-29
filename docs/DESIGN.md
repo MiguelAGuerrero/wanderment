@@ -349,7 +349,7 @@ paused** — nothing else: Plan is a view, not a state, and "planning" is never 
     note): **Resume**, or **Plan** for a run resting at the edge. A routine whose name matches also gets one
     **Start** row, matched on its name only (a routine with no open run has just its idle tile's Start).
   - **Remove** is refused while the routine has any open run; the notice says how many remain ("2 runs of it are
-    still open. End them first, from home."). Ending a run asks first, naming the routine and label.
+    still open."). Ending a run asks first, naming the routine and label.
 - **Home is one queue** *(built; P-96, P-101, P-97; P-100, the owner: "The home view should really be a queue. Any
   ongoing runs would be the queue itself. And the new would be enqueue" — "One queue")*: every run going — running,
   paused or waiting — is a row, coloured like its note — the name, where it is ("at <step>": the step at the deepest
