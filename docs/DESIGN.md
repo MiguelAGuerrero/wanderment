@@ -250,7 +250,8 @@ routines in their own words — and runs them with the person, one small step at
 in** and **Step out** (owner, P-101: "a debugger style fits … the model … is a call stack"). They must
 read as one set; no word is chosen for how it sounds alone. *(P-101, ruling 4)* A run is **running or
 paused** — nothing else: Plan is a view, not a state, and "planning" is never shown.
-- **Start** begins a run (it is not offered for a routine with no steps yet). **Next** goes to the
+- **Start** begins a run (it is not offered for a routine with no steps yet) — **always a new
+  run**, even when the routine has others open (see **Several runs of one routine**). **Next** goes to the
   next step; on a wait step it reads **"It's happened"**.
 - **The moves** *(built, P-101)*: the runner's bottom row — **Step in** (when the step has steps),
   **Step out** (finish this level and go up one: the level is left and the run carries on above it, with
@@ -293,7 +294,7 @@ paused** — nothing else: Plan is a view, not a state, and "planning" is never 
   My routines' ⌂ Home, Settings' and Jump's ←); it changes nothing.
 - **End this run** *(P-103)*: a paused run's tile ··· offers it (not a run resting on a wait, nor the one running —
   the engine refuses both), after Start over, behind a line, in red. It asks
-  first ("End this run of <name>?" · "It ends where it is, with its pause note kept; the routine stays to start again."), then ends the whole run
+  first ("End this run of <name>?" — with the run's label when it has one: "<name> · <label>" — · "It ends where it is, with its pause note kept; the routine stays to start again."), then ends the whole run
   where it stands with the existing end verb (Done, for the whole run; its place and pause note are kept in the
   record) — final,
   as every finish: "Done with <name>", × only. The routine stays, to Start — *(P-97)* on My routines (it leaves home with its run).
@@ -326,6 +327,29 @@ paused** — nothing else: Plan is a view, not a state, and "planning" is never 
   with its labelled Undo, as every Remove does.
 - **One thing runs at a time.** At most one run is running. To take up another you pause first. The
   app opens where you left off: the runner while one runs, else home (a run at the edge: its Plan).
+- **Several runs of one routine** *(built; was: one open run per routine)*: a routine may have more than one
+  run open at once — each its own place, values, pause note and queue position; a run never reads or changes
+  another's. The one-thing-runs rule is unchanged.
+  - **Start always makes a new run.** A second Start while that routine's own run is running answers with that run
+    (no third); a Start while a run of another routine is running is refused ("“<name>” is running. Pause it first.").
+    Starting a new run while another of the same routine is paused clears the paused status they share, but the
+    paused one keeps its place, values, note and queue position.
+  - **A label** *(optional, up to 60 characters)* tells runs of one routine apart: a tile's ··· offers **Add label**
+    (**Change label** once it has one) — a sheet with the field and Keep. Emptied, it clears the label. Each change
+    is said, with Undo. A run without one is named by when it was started.
+  - **Home**: one tile per open run, grouped by routine, the run touched last first in its group; the queue's order
+    and moves are as above. A tile shows its label, and — when its routine has two or more open runs —
+    **"Started <when>"**.
+  - **My routines** keeps one row per routine. Its ··· offers one **Resume** for each run (named by its label, else
+    "started <when>"), then **Start new**; with none going, **Start** as before. With two or more runs the row's
+    second line reads **"N runs going: <labels>"**.
+  - **The runner** shows **"<name> · <label>"**, or **"<name> · started <when>"** without a label, while the
+    routine has two or more open runs. With one, the name alone.
+  - **Search** offers a row for each open run that matches (on its label, as on the routine's name, step and pause
+    note): **Resume**, or **Plan** for a run resting at the edge. A routine whose name matches also gets one
+    **Start** row, matched on its name only (a routine with no open run has just its idle tile's Start).
+  - **Remove** is refused while the routine has any open run; the notice says how many remain ("2 runs of it are
+    still open. End them first, from home."). Ending a run asks first, naming the routine and label.
 - **Home is one queue** *(built; P-96, P-101, P-97; P-100, the owner: "The home view should really be a queue. Any
   ongoing runs would be the queue itself. And the new would be enqueue" — "One queue")*: every run going — running,
   paused or waiting — is a row, coloured like its note — the name, where it is ("at <step>": the step at the deepest
@@ -398,8 +422,8 @@ paused** — nothing else: Plan is a view, not a state, and "planning" is never 
   top-left, then the title. **Find** (part of a name or a tag, without case or accents) and the **tags** — every
   one once, A–Z, "#tag" — each a toggle (pressed, never filled) that narrows the list; with two or more chosen a
   routine must carry all of them. A **row**: its colour (a small block), its name and a second line — its tags,
-  "gives {a}, {b}", "asks {c}" — and its **···**, an anchored menu: **Start** (Resume, for a routine with a run
-  going; none with no steps; unavailable while another run is running) · **Plan** · **Tags…** · **Copy…**
+  "gives {a}, {b}", "asks {c}" — and its **···**, an anchored menu: **Start** (for a routine with runs going, one **Resume** for
+  each, then **Start new**; none with no steps; unavailable while another run is running) · **Plan** · **Tags…** · **Copy…**
   *(P-98)* · a line · **Remove** (with no run going; the one confirm, "Remove “<name>”?" · "It goes from My
   routines, with its steps." — *P-98:* and, for one used as a step, "“<caller>” uses it as a step; there it will
   read “(removed)”." — then "Removed “<name>”" with Undo, here). Tapping a row opens its Plan, whose way out, top-left in
