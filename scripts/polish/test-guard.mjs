@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 // Cases for the git guard hook; run by scripts/polish/verify.sh.
-const repo = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
+// (fileURLToPath: on Windows a URL's pathname is /C:/..., which node cannot open.)
+const repo = fileURLToPath(new URL('../..', import.meta.url)).replace(/[\\/]$/, '');
 const cases = [
   ['ls -la', 0],
   ['git status', 0],
