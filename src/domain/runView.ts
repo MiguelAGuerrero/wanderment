@@ -5,9 +5,9 @@
  * undefined, and the screen goes home.
  */
 import { routineInWords } from './atPick';
-import { activePart, anyBlock, calledWith, inSelfCall, runPath, backUp, intoCall, lockedParts, Part, partsJoined, partsOf, partToTakeUp, advance, canCall, heldBy, ListRef, ownBlock, refsOf, slotOf, bindingOf, callIO, callWords, currentRun, eachGives, eachPlace, eachWords, Frame, isScopeSeq, readByEach, valuesAtLevel, isCall, isInputCopy, isLiveCall, isPlanning, isRemovedCall, owedBy, queueRows, queueRuns, givenAhead, isRef, isRunning, isStep, isWait, Item, MAX_DEPTH, openRuns, outOf, place, Place, previous, readRoutine, readRun, RoutineEdit, routineBody, runVerb, RunState, Said, scopeLevel, Seq, stepOutOwes, Verb, view, valuesInPlay, visibleValue, wordsOf } from './run';
 import { hash } from './hash';
 import { addressesIn, PlaceShown, placesOf, placesShown, tidyPlaceText } from './places';
+import { activePart, advance, anyBlock, backUp, bindingOf, calledWith, callIO, callWords, canCall, currentRun, eachGives, eachPlace, eachWords, Frame, givenAhead, heldBy, inSelfCall, intoCall, isCall, isInputCopy, isLiveCall, isPlanning, isRef, isRemovedCall, isRunning, isScopeSeq, isStep, isWait, Item, ListRef, lockedParts, MAX_DEPTH, openRuns, outOf, owedBy, ownBlock, Part, partsJoined, partsOf, partToTakeUp, place, Place, previous, queueRows, queueRuns, readByEach, readRoutine, readRun, refsOf, routineBody, RoutineEdit, runPath, RunState, runVerb, Said, scopeLevel, Seq, slotOf, stepOutOwes, valuesAtLevel, valuesInPlay, Verb, view, visibleValue, wordsOf } from './run';
 import { Data, Id } from './types';
 import { joinItems, nameKey, namesIn, parseWords, tidyName, ValueEntry, valueText } from './values';
 
@@ -1650,6 +1650,24 @@ export function whatChanged(data: Data, verb: Verb | { kind: 'editRoutine'; rout
     }
     if (e.kind === 'move') return `Moved ${item(e.item)}${e.by < 0 && lastRepeating(e.item) ? WENT : ''}`;
     if (e.kind === 'reword') return `Changed ${item(e.item)}`;
+    // P-118: steps moved together, grouped, taken apart, copied or removed together.
+    if ('items' in e || e.kind === 'ungroup') {
+      const ids = e.kind === 'ungroup' ? [e.item] : Array.isArray(e.items) ? e.items : [];
+      const some = ids.length === 1 ? item(ids[0]) : `${ids.length} steps`;
+      const wordsAt = (seq: Id | undefined, id: Id) => {
+        const i = readRoutine(data, seq ?? verb.routineId)?.items.find((x) => x.id === id);
+        return quoted(!i ? '' : isRef(i) ? (readRoutine(data, i.ref)?.words ?? '') : isWait(i) ? i.wait : i.text);
+      };
+      if (e.kind === 'removeMany') return `Removed ${some}`;
+      if (e.kind === 'duplicate') return `Copied ${some}`;
+      if (e.kind === 'ungroup') return `Took ${some} apart`;
+      if (e.kind === 'group') return `Grouped ${some}${'step' in e.as ? ` as ${quoted(e.as.step)}` : 'any' in e.as ? ' as In any order' : ' in a for each'}`;
+      if (e.kind === 'nest') return `Moved ${some} under ${wordsAt(e.in, e.under)}`;
+      if (e.kind === 'moveTo') {
+        const into = e.into && e.into !== verb.routineId ? readRoutine(data, e.into) : undefined;
+        return `Moved ${some}${into ? ` into ${quoted(into.words)}` : ''}`;
+      }
+    }
     if (e.kind === 'breakDown') return `Broke down ${item(e.item)}`;
     if (e.kind === 'toWait') return `Made ${item(e.item)} a wait`;
     // P-110: a step whose words name a routine, made a call to it.

@@ -301,7 +301,36 @@ export type RoutineEdit =
    * fine), after a row or at the end. Inside a block, a part is a step or a step broken down: a wait, a routine, a for
    * each, another In any order, Repeat from here and a new name for the block are refused there (`cannot`).
    */
-  | { kind: 'addAny'; after?: Id | null; parts?: string[] };
+  | { kind: 'addAny'; after?: Id | null; parts?: string[] }
+  /**
+   * P-118: steps taken out of this sequence and put, in their order, in `into` (absent: this one) after `after`
+   * (absent: at the end; null: first) ΓÇö one edit, one Undo. `into` is this routine's own: itself, a step broken down,
+   * a for each or an In any order block of it, or the routine itself from inside one. Refused `cannot` for anywhere
+   * else, for a block put inside itself, and for a step an In any order block would not take as a part (a wait, a
+   * routine, a for each, another block, a routine's name as a step); `no-such-step` for a step or `after` that is not there.
+   */
+  | { kind: 'moveTo'; items: Id[]; into?: Id; after?: Id | null }
+  /**
+   * P-118: steps made the last of what is under the row `under` (of the sequence `in`, absent: this one). A step broken
+   * down, a for each or an In any order block takes them at its end; a plain step that gives no name becomes a step
+   * broken down (its words the heading, as Break it down) holding them. Refused `cannot` for any other row.
+   */
+  | { kind: 'nest'; items: Id[]; under: Id; in?: Id }
+  /**
+   * P-118: steps of this sequence wrapped in a new block at the place of the first of them ΓÇö a step broken down
+   * (`step`: its words), a for each (as Add's), or an In any order block. Refused `cannot` when they stand on both sides of
+   * Repeat from here, or are not what the block takes (see `moveTo`).
+   */
+  | { kind: 'group'; items: Id[]; as: Grouping }
+  /** P-118: a block (a step broken down, a for each, an In any order block) taken apart: its steps stand in its place. */
+  | { kind: 'ungroup'; item: Id }
+  /** P-118: copies of these steps (a block with a copy of its own smaller steps), new ids, right after the last of them. */
+  | { kind: 'duplicate'; items: Id[] }
+  /** P-118: these steps removed in one edit, one Undo. */
+  | { kind: 'removeMany'; items: Id[] };
+
+/** P-118: what `group` wraps steps in. */
+export type Grouping = { step: string } | { each: { item: string; list: string; own?: 'asked' | 'kept' } } | { any: true };
 
 export type Verb =
   | { kind: 'start'; routineId: Id }
@@ -3118,6 +3147,7 @@ export function editRoutine(data: Data, routineId: Id, edit: RoutineEdit, env: E
     const item = s.items.find((i) => i.id === edit.item);
     if (!item) return refuse(data, 'no-such-step');
     if (!isStep(item) || slotOf(item) || outOf(item)) return refuse(data, 'not-a-step');
+  if (edit.kind === 'moveTo' || edit.kind === 'nest' || edit.kind === 'group' || edit.kind === 'ungroup' || edit.kind === 'duplicate' || edit.kind === 'removeMany') return restructure(data, routine, s, edit, env);
     const t = typeof edit.routine === 'string' ? readRoutine(data, edit.routine) : undefined;
     if (!t || t.removedAt) return refuse(data, 'gone');
     if (!t.named) return refuse(data, 'cannot');
@@ -3314,6 +3344,191 @@ function ownedFrom(data: Data, id: Id, own: boolean): { gone: Set<Id>; used: Set
       else used.add(i.ref);
     }
   };
+/** P-118: an item an In any order block takes as a part ΓÇö a plain step, or a step broken down. */
+function partOk(data: Data, i: Item): boolean {
+  if (isRef(i)) {
+    const b = readRoutine(data, i.ref);
+    return !!b && !b.named && !b.each && !b.any && !b.task;
+  }
+  return isStep(i) && !slotOf(i);
+}
+
+/** P-118: why `items` of `from` cannot be put in `dest` (undefined: they can). */
+function cannotPut(data: Data, from: Seq, items: Item[], dest: Seq): Refusal | undefined {
+  if (dest.removedAt) return 'gone';
+  if (dest.task) return 'cannot';
+  // Only within one routine: its own steps and what they were broken into.
+  const a = ownersOf(data, from.id);
+  if (![...ownersOf(data, dest.id)].some((x) => a.has(x))) return 'cannot';
+  for (const i of items) {
+    // A block never goes inside itself.
+    if (isRef(i) && readRoutine(data, i.ref)?.named === false && bodyOf((x) => readRoutine(data, x), i.ref).some((b) => b.id === dest.id)) return 'cannot';
+    if (dest.any && !partOk(data, i)) return 'cannot';
+  }
+  return undefined;
+}
+
+/** `items` of `from` (as stored) taken out and put in `into`, after `after`. The caller has checked it. */
+function relocate(data: Data, from: Id, items: Item[], into: Id, after: Id | null | undefined): Data {
+  const raws = items.map((i) => rawItems(own(data.routines, from)!).find((x) => x === i || (isItem(x) && x.id === i.id)) as Item);
+  let d = data;
+  for (const i of items) {
+    const r = editItems(own(d.routines, from)!, readRoutine(d, from)!, { remove: i.id });
+    if (r) d = putRoutine(d, r);
+  }
+  let anchor = after;
+  for (const raw of raws) {
+    const r = editItems(own(d.routines, into)!, readRoutine(d, into)!, { insert: [raw, anchor] });
+    if (r) d = putRoutine(d, r);
+    anchor = raw.id;
+  }
+  return d;
+}
+
+/** P-118: copies of `items`, each with a new id; a step broken down (a block) with a copy of its own smaller steps, put in `next`. */
+function cloneItems(data: Data, raws: unknown[], env: Env, put: (r: Routine) => void, made = new Map<Id, Id>()): unknown[] {
+  return raws.map((raw) => {
+    if (!isItem(raw)) return raw;
+    const inner = isRef(raw) ? readRoutine(data, raw.ref) : undefined;
+    if (!isRef(raw) || !inner || inner.named) return { ...raw, id: env.id() };
+    if (made.has(raw.ref)) return { ...raw, id: env.id(), ref: made.get(raw.ref)! };
+    const id = env.id();
+    made.set(raw.ref, id);
+    const src = own(data.routines, raw.ref)!;
+    put(patched({ ...src, id, items: cloneItems(data, rawItems(src), env, put, made) }, { createdAt: env.now, ownerRunId: undefined, removedAt: undefined, draft: undefined }));
+    return { ...raw, id: env.id(), ref: id };
+  });
+}
+
+/**
+ * P-118: the edits that change how a sequence's steps nest ΓÇö taken to another level (`moveTo`, `nest`), wrapped in a
+ * block (`group`), a block taken apart (`ungroup`), copied (`duplicate`) or removed together (`removeMany`). Each is one
+ * edit, so one Undo; every open run is kept standing as for any other (`resettle`).
+ */
+function restructure(data: Data, routine: Routine, s: Seq, edit: Extract<RoutineEdit, { kind: 'moveTo' | 'nest' | 'group' | 'ungroup' | 'duplicate' | 'removeMany' }>, env: Env): Result {
+  const routineId = s.id;
+  // The steps asked for, once each, in the order they stand.
+  const want = 'items' in edit ? new Set((Array.isArray(edit.items) ? edit.items : []).filter(text)) : new Set<Id>();
+  const picked = s.items.filter((i) => want.has(i.id));
+  if ('items' in edit) {
+    if (!want.size) return refuse(data, 'empty');
+    if (picked.length !== want.size) return refuse(data, 'no-such-step');
+  }
+  const put = (d: Data, r: Routine) => putRoutine(d, r);
+  if (edit.kind === 'removeMany') {
+    let r: Result = done(data);
+    for (const i of picked) {
+      r = editRoutine(r.data, routineId, { kind: 'remove', item: i.id }, env);
+      if (!r.ok) return refuse(data, r.reason ?? 'cannot');
+    }
+    return r;
+  }
+  if (edit.kind === 'moveTo') {
+    const into = edit.into ?? routineId;
+    const dest = readRoutine(data, into);
+    if (!dest) return refuse(data, 'gone');
+    const why = cannotPut(data, s, picked, dest);
+    if (why) return refuse(data, why);
+    if (typeof edit.after === 'string' && (!dest.items.some((x) => x.id === edit.after) || want.has(edit.after))) return refuse(data, 'no-such-step');
+    const next = relocate(data, routineId, picked, into, edit.after);
+    // Put back where it was: nothing changed.
+    if (into === routineId && JSON.stringify(rawItems(own(next.routines, into)!)) === JSON.stringify(rawItems(routine)) && own(next.routines, into)!.repeatFrom === routine.repeatFrom) return done(data);
+    return done(resettle(data, next, env));
+  }
+  if (edit.kind === 'nest') {
+    const inId = edit.in ?? routineId;
+    const holder = readRoutine(data, inId);
+    const target = holder?.items.find((i) => i.id === edit.under);
+    if (!holder || !target) return refuse(data, 'no-such-step');
+    if (want.has(target.id)) return refuse(data, 'cannot');
+    let d = data;
+    let into: Id;
+    if (isRef(target)) {
+      if (readRoutine(data, target.ref)?.named !== false) return refuse(data, 'cannot');
+      into = target.ref;
+    } else {
+      // A plain step that gives no name becomes a step broken down, the step's words its heading (the same item id).
+      if (!isStep(target) || slotOf(target) || outOf(target)) return refuse(data, 'cannot');
+      const block: Routine = { id: env.id(), words: target.text, named: false, createdAt: env.now, items: [] };
+      const { text: _words, ...rest } = target;
+      const row = editItems(own(data.routines, inId)!, holder, { set: [target.id, { ...rest, ref: block.id }] });
+      if (!row) return refuse(data, 'cannot');
+      d = putRoutine(putRoutine(data, block), row);
+      into = block.id;
+    }
+    const dest = readRoutine(d, into)!;
+    const why = cannotPut(d, s, picked, dest);
+    if (why) return refuse(data, why);
+    return done(resettle(data, relocate(d, routineId, picked, into, dest.items[dest.items.length - 1]?.id ?? null), env));
+  }
+  if (edit.kind === 'group') {
+    const as = edit.as;
+    const at = picked.map((i) => s.items.indexOf(i));
+    // The divider is between steps: grouping across it would move a step to the other side of it.
+    if (s.repeatFrom !== undefined && at.some((k) => k < s.repeatFrom!) && at.some((k) => k >= s.repeatFrom!)) return refuse(data, 'cannot');
+    let block: Routine;
+    const items = picked.map((i) => rawItems(routine).find((x) => isItem(x) && x.id === i.id));
+    if (as && 'step' in as) {
+      const words = tidy(as.step);
+      if (!words) return refuse(data, 'empty');
+      block = { id: env.id(), words, named: false, createdAt: env.now, items };
+    } else if (as && 'each' in as) {
+      const each = eachField(as.each);
+      const own_ = (as.each as { own?: unknown } | undefined)?.own;
+      if (!each || (own_ !== undefined && own_ !== 'asked' && own_ !== 'kept') || s.any) return refuse(data, 'cannot');
+      if (own_ && [...ownersOf(data, routineId)].some((id) => renameUses(data, id).has(nameKey(each.list)))) return refuse(data, 'same-name');
+      const header = own_ === 'kept' ? { ...each, kept: [] } : own_ === 'asked' ? { ...each, own: true } : each;
+      block = { id: env.id(), words: eachWords(each), named: false, createdAt: env.now, items, each: header };
+    } else if (as && 'any' in as && as.any === true) {
+      if (s.any || !picked.every((i) => partOk(data, i))) return refuse(data, 'cannot');
+      block = { id: env.id(), words: ANY_WORDS, named: false, createdAt: env.now, items, any: true };
+    } else return refuse(data, 'cannot');
+    // (A block inside an In any order block is a part: a step broken down, of steps.)
+    if (s.any && (!as || !('step' in as) || !picked.every((i) => partOk(data, i)))) return refuse(data, 'cannot');
+    const row = { id: env.id(), ref: block.id };
+    const first = picked[0].id;
+    const raw: unknown[] = [];
+    for (const x of rawItems(routine)) {
+      if (!isItem(x) || !want.has(x.id)) raw.push(x);
+      else if (x.id === first) raw.push(row);
+    }
+    const n = picked.length;
+    const from = s.repeatFrom !== undefined && at.every((k) => k < s.repeatFrom!) ? s.repeatFrom - n + 1 : s.repeatFrom;
+    return done(resettle(data, put(put(data, block), patched(routine, { items: raw, repeatFrom: from })), env));
+  }
+  if (edit.kind === 'ungroup') {
+    const row = s.items.find((i) => i.id === edit.item);
+    if (!row) return refuse(data, 'no-such-step');
+    const b = isRef(row) ? readRoutine(data, row.ref) : undefined;
+    if (!b || b.named || b.task) return refuse(data, 'not-a-routine');
+    // A divider inside it would have nowhere to go.
+    if (b.repeatFrom !== undefined) return refuse(data, 'cannot');
+    const lifted = b.items.filter((i) => !s.items.some((x) => x.id === i.id));
+    if (s.any && !lifted.every((i) => partOk(data, i))) return refuse(data, 'cannot');
+    const raw: unknown[] = [];
+    for (const x of rawItems(routine)) {
+      if (isItem(x) && x.id === row.id) raw.push(...rawItems(own(data.routines, b.id)!).filter((y) => isItem(y) && lifted.some((i) => i.id === y.id)));
+      else raw.push(x);
+    }
+    const k = s.repeatFrom;
+    const i = s.items.indexOf(row);
+    const n = lifted.length;
+    const from = n === 0 ? dividerAfterRemove(k, i, s.items.length - 1) : k !== undefined && k > i ? k + n - 1 : k;
+    return done(resettle(data, put(data, patched(routine, { items: raw, repeatFrom: from })), env));
+  }
+  // duplicate: right after the last of them.
+  let d = data;
+  const made = rawItems(routine).filter((x) => isItem(x) && want.has(x.id));
+  const copies = cloneItems(data, made, env, (r) => (d = putRoutine(d, r)));
+  const last = picked[picked.length - 1];
+  const at = s.items.indexOf(last) + 1;
+  const rawAt = at >= s.items.length ? rawItems(routine).length : rawItems(routine).indexOf(s.items[at]);
+  const raw = [...rawItems(routine)];
+  raw.splice(rawAt, 0, ...copies);
+  const from = s.repeatFrom !== undefined && at <= s.repeatFrom ? s.repeatFrom + copies.length : s.repeatFrom;
+  return done(resettle(d, putRoutine(d, patched(routine, { items: raw, repeatFrom: from })), env));
+}
+
   walk(id);
   return { gone, used };
 }

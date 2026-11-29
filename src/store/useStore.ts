@@ -1,14 +1,14 @@
 import { create } from 'zustand';
 
 import type { Drafts } from '@/domain/chunk';
-import { applyUndo, sameValue, UndoEntry, undoEntry } from '@/domain/diff';
-import { Settings } from '@/domain/migrate';
-import { LogInput, logActivity, newId } from '@/domain/model';
-import { activePart, ChunkGiven, currentRun, holdsLockedParts, place, editRoutine, Given, isRunning, JumpTo, ListRef, readRoutine, readRun, Refusal, Result, RoutineEdit, routineNamed, runVerb, Verb } from '@/domain/run';
-import { copiedWords, Copied, copyAndAdd, copyFromLibrary, library, usesYour } from '@/domain/library';
-import { beginDraft, cancelDraft, draftEdit, draftOf, DraftResult, hasChanges, saveDraft as saveTheDraft, undoDraftStep } from '@/domain/draft';
-import { Acted, alreadyQueued, noticeFor, runnerView, whatChanged } from '@/domain/runView';
 import { Ask, beginCompose, composeAnswer, StartKey } from '@/domain/composer';
+import { applyUndo, sameValue, UndoEntry, undoEntry } from '@/domain/diff';
+import { beginDraft, cancelDraft, draftEdit, draftOf, DraftResult, hasChanges, saveDraft as saveTheDraft, undoDraftStep } from '@/domain/draft';
+import { Copied, copiedWords, copyAndAdd, copyFromLibrary, library, usesYour } from '@/domain/library';
+import { Settings } from '@/domain/migrate';
+import { logActivity, LogInput, newId } from '@/domain/model';
+import { activePart, ChunkGiven, currentRun, editRoutine, Given, holdsLockedParts, isRunning, JumpTo, ListRef, place, readRoutine, readRun, Refusal, Result, RoutineEdit, routineNamed, runVerb, Verb } from '@/domain/run';
+import { Acted, alreadyQueued, noticeFor, runnerView, whatChanged } from '@/domain/runView';
 import { Data, emptyData, Id, Run } from '@/domain/types';
 import { nameKey, tidyName } from '@/domain/values';
 
@@ -518,7 +518,7 @@ function act(verb: Verb | { kind: 'editRoutine'; routineId: Id; edit: RoutineEdi
           // P-103 (audit F-4): removing a step is said, with its Undo, as every Remove (the conventional snackbar).
           // P-98: Copy is said too ("Copied “X” as “Y”" with its Undo): it makes a routine that is not on this screen.
           // P-109: the Places sheet's changes are said in the sheet, each with its Undo (the routine's menu is under it).
-          ...(verb.kind === 'editRoutine' && verb.edit.kind !== 'removeRoutine' && verb.edit.kind !== 'remove' && verb.edit.kind !== 'copy' && !PLACE_EDITS.has(verb.edit.kind) && { quiet: true as const }),
+          ...(verb.kind === 'editRoutine' && verb.edit.kind !== 'removeRoutine' && verb.edit.kind !== 'remove' && verb.edit.kind !== 'copy' && !BULK_EDITS.has(verb.edit.kind) && !PLACE_EDITS.has(verb.edit.kind) && { quiet: true as const }),
           ...((r.said?.kind === 'ended' || verb.kind === 'new' || verb.kind === 'plan' || verb.kind === 'jump' || (verb.kind === 'editRoutine' && verb.edit.kind === 'removeRoutine')) && { follows: true as const }),
         }
       : undefined,
@@ -596,6 +596,8 @@ const LABEL_COPY = 'Copy';
 /** P-109: the Places sheet's edits (each said, with its Undo, in the sheet). */
 // (P-108: and + Add on a kept list — from Plan or a tile, said with its Undo.)
 const PLACE_EDITS = new Set<RoutineEdit['kind']>(['addPlace', 'changePlace', 'movePlace', 'removePlace', 'keptList']);
+/** P-118: what a selection does to several steps at once is said, with its Undo (a plain move stays quiet). */
+const BULK_EDITS = new Set<RoutineEdit['kind']>(['removeMany', 'group', 'ungroup', 'duplicate']);
 
 /** F-1 (engine #8): what a refusal by a record of parts this version cannot read says. */
 export const PARTS_NEWER = 'These parts were started in a newer version of the app';
@@ -856,7 +858,8 @@ export const useStore = create<State>()((set, get) => ({
   editDraft: gated<State['editDraft']>(refused, (rootId, seq, edit) => {
     const r = draftEdit(get().data, rootId, { seq, edit }, envNow());
     // As Plan's edits on the routine: quiet, but a removed step (and Copy, and the Places sheet's) is said.
-    const loud = edit.kind === 'remove' || edit.kind === 'copy' || PLACE_EDITS.has(edit.kind);
+    // (P-118: and so is what a selection does to several steps at once ΓÇö group, take apart, copy, remove.)
+    const loud = edit.kind === 'remove' || edit.kind === 'copy' || BULK_EDITS.has(edit.kind) || PLACE_EDITS.has(edit.kind);
     return drafted(rootId, r, r.ok ? { text: r.said ?? '', label: edit.kind === 'copy' ? LABEL_COPY : EDIT_LABEL, quiet: !loud } : undefined);
   }),
   copyAndAddDraft: gated<State['copyAndAddDraft']>(refused, (rootId, libId, seq, after) => {
