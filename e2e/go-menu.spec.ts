@@ -203,8 +203,9 @@ test('(5) home: a paused tile’s ··· opens the same anchored menu — Start 
   await expect(menu).toHaveRole('menu');
   await expect(menu).toHaveAccessibleName('Five steps');
   // P-103 (6; was: Start over alone): End this run too, after a line, in red.
-  await expect(menuItems(menu)).toHaveText(['Start over', 'End this run']);
-  await expect(menuItems(menu).first()).toHaveAccessibleName('Start over: Five steps');
+  await expect(menuItems(menu)).toHaveText(['Add label', 'Start over', 'End this run']); // (Routine executions, rewritten: was ['Start over', 'End this run'] — a run can be given a label to tell it from others of its routine.)
+  // (Routine executions, rewritten: was Start over first — Add label now leads a paused tile's menu.)
+  await expect(menuItems(menu).first()).toHaveAccessibleName('Add label: Five steps');
   await expect(menuItems(menu).first()).toBeFocused();
   const b = (await more.boundingBox())!;
   const m = (await menu.boundingBox())!;

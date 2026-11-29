@@ -16,7 +16,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { arrived, chooseBackup, exported, goBackup, home, IMPORTED, menuItems, openGo, openRoutines, openSettings, pauseRun, plan, routines, RoutineSpec, runner, RunSpec, saved, startGo, tile, editPlan, savePlan } from './goFixture';
+import { arrived, chooseBackup, editPlan, exported, goBackup, home, IMPORTED, menuItems, openGo, openRoutines, openSettings, pauseRun, plan, routines, RoutineSpec, runner, RunSpec, saved, savePlan, startGo, tile } from './goFixture';
 
 const PAPER = 'rgb(244, 241, 232)';
 const box = async (l: Locator) => (await l.boundingBox())!;
@@ -176,7 +176,7 @@ for (const size of [
       await expect(routines(page).screen).toBeVisible();
       await r.more('apple pie').click();
       // (P-98, rewritten: and Copy….)
-      await expect(menuItems(await arrived(page, 'go-routine-menu'))).toHaveText(['Resume', 'Queue', 'Plan', 'Tags…', 'Copy…']); // (P-117, rewritten: was without 'Queue' — ↑ Queue after Resume; pressed here it says the run is already in Up next.)
+      await expect(menuItems(await arrived(page, 'go-routine-menu'))).toHaveText(['Resume · started today', 'Start new', 'Queue', 'Plan', 'Tags…', 'Copy…', 'Remove']); // (Routine executions, rewritten: was ['Resume', 'Queue', …] with no Remove — Start always makes a new run, so the menu has one Resume per open run, then Start new; Remove stays and is refused while a run is open.) // (P-117, rewritten: was without 'Queue' — ↑ Queue after Resume; pressed here it says the run is already in Up next.)
       await page.keyboard.press('Escape');
       // Another routine: its Start is unavailable while that one runs (one thing at a time).
       await r.more('zine issue').click();

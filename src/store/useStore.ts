@@ -89,7 +89,7 @@ export interface ToLog {
 export type Did =
   /** `home` (P-96, ruling 7): the screen goes home — the press ended the run (finishing never opens Plan), or paused it. */
   | { ok: true; runId?: Id; routineId?: Id; home?: true }
-  | { ok: false; reason: Refusal | 'reconnecting' | DraftRefusal; running?: { runId: Id; name: string }; names?: string[] };
+  | { ok: false; reason: Refusal | 'reconnecting' | DraftRefusal; running?: { runId: Id; name: string }; names?: string[]; openCount?: number };
 
 /**
  * P-115: why a draft action was refused — `changed`: a routine the draft changed was changed elsewhere since (`names`);
@@ -200,7 +200,7 @@ interface State {
    * are kept (`toVerb`) and applied by `verbMarked` once the data is back, if the run is unchanged;
    * the ones that carry typed text are refused (`reconnecting`) and the screen keeps the text.
    */
-  /** Start (a tile, a row, Plan's Start for a routine with no run). A routine with a run going: that run is resumed. Refused `running` (saying what) while another run is running; `empty` for a routine with no steps. No Undo (P-95). */
+  /** Start (a tile, a row, Plan's Start): always a new run of the routine, beside any it has open (resuming one is `resumeRun`). Refused `running` (saying what) while another run is running; `empty` for a routine with no steps. No Undo (P-95). */
   /** `keepUndo`: the press also kept words still open in Plan — that edit's notice and Undo stay (never a silent edit). */
   startRoutine: (routineId: Id, keepUndo?: boolean) => Did;
   /** "New: <words>", the New tile (P-90): makes the routine only — named, on home, open edge, no steps, NO run — and answers with `routineId` (for a name there is: that routine, nothing written). Undo removes it. */
@@ -220,6 +220,8 @@ interface State {
   pauseRun: (runId: Id, reason?: string) => Did;
   /** The reason edited in place (each keystroke): only the reason changes; the Undo slot is left alone. */
   setPauseReason: (runId: Id, text: string) => Did;
+  /** The run's Execution_Label (1–60 characters, tidied; empty clears it), to tell it from other runs of its routine. Leaves an Undo. */
+  setRunLabel: (runId: Id, text: string) => Did;
   /** Home, after "Stop <name>?": nothing is running; the run stays where it is. No Undo. */
   leaveRun: (runId: Id) => Did;
   /** Next ("It's happened" on a wait). An Undo only when it ended the run (P-95). */
@@ -487,7 +489,7 @@ function act(verb: Verb | { kind: 'editRoutine'; routineId: Id; edit: RoutineEdi
     else if (r.refusedValue) useStore.setState({ runNotice: { verb: verb.kind, text: `Couldn’t keep {${r.refusedValue}}`, label: '' } });
     // P-117: pushed again — said; nothing is duplicated.
     else if (r.reason === 'queued') useStore.setState({ runNotice: { verb: verb.kind, text: alreadyQueued(s.data, verb), label: '' } });
-    return { ok: false, reason: r.reason ?? 'cannot', ...(r.running && { running: r.running }) };
+    return { ok: false, reason: r.reason ?? 'cannot', ...(r.running && { running: r.running }), ...(r.openCount !== undefined && { openCount: r.openCount }) };
   }
   // P-96 (ruling 7): finishing ends the run and Pause puts it down — either way the screen goes home.
   const home = r.said?.kind === 'ended' || verb.kind === 'pause';
@@ -751,9 +753,8 @@ export const useStore = create<State>()((set, get) => ({
     // A second tap on Start: the run it made is running already, and its Undo stays.
     const cur = currentRun(get().data);
     if (cur && isRunning(get().data, cur) && cur.routineId === routineId) return { ok: true, runId: cur.id };
-    // A routine whose run was left: its Start is a Resume, and that needs nothing else running.
-    const had = Object.keys(get().data.runs).map((id) => readRun(get().data, id)).find((r) => r && !r.endedAt && r.routineId === routineId);
-    return (had && busyWith(had.id)) ?? act({ kind: 'start', routineId }, keepUndo ? 'keep' : 'clear');
+    // Start always makes a new run, beside any left open (resuming one is `resumeRun`'s).
+    return act({ kind: 'start', routineId }, keepUndo ? 'keep' : 'clear');
   }),
   createRoutine: gated<State['createRoutine']>(refused, (words) => {
     const had = get().data.routines;
@@ -785,6 +786,7 @@ export const useStore = create<State>()((set, get) => ({
     (runId, reason) => (reason !== undefined ? sayReconnecting() : keepPress('pause', runId)),
   ),
   setPauseReason: gated<State['setPauseReason']>(refused, (runId, text) => act({ kind: 'reason', runId, text }, 'keep')),
+  setRunLabel: gated<State['setRunLabel']>(refused, (runId, text) => act({ kind: 'setLabel', runId, label: text }, 'set')),
   leaveRun: gated<State['leaveRun']>(refused, (runId) => act({ kind: 'home', runId }, 'clear')),
   nextStep: gated<State['nextStep']>(
     refused,

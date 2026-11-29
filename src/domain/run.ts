@@ -179,6 +179,8 @@ export interface RunState {
   reason?: string;
   /** When a verb last moved or touched it. */
   touchedAt?: string;
+  /** Execution_Label: what the person called this run to tell it from others of its routine (tidied; absent when none). */
+  label?: string;
   endedBy?: 'done' | 'finished';
   /** P-96: its values (what can be read of them: see `readValues`). Empty for every run from before P-96. */
   values: ValueEntry[];
@@ -346,6 +348,8 @@ export type Verb =
   | { kind: 'plan'; runId: Id }
   | { kind: 'pause'; runId: Id; reason?: string }
   | { kind: 'reason'; runId: Id; text: string }
+  /** Execution_Label: the words that tell this run apart from other open runs of its routine (tidied, capped at 60; none when empty). */
+  | { kind: 'setLabel'; runId: Id; label: string }
   | { kind: 'home'; runId: Id }
   /**
    * P-98: `owed` — Next pressed on a call or a step broken down without stepping in, and the fields it then showed
@@ -467,6 +471,8 @@ export interface Result {
   routineId?: Id;
   /** Refused because something is running: what. */
   running?: { runId: Id; name: string };
+  /** Refused with `has-run`: how many open runs of the routine remain. */
+  openCount?: number;
   /** This write folded the run's this-run changes (from the build before) into its routine: the routine's name. */
   folded?: string;
   /** P-110: a move cleared these values (their giving steps are no longer above the place): said, with its Undo. */
@@ -833,6 +839,7 @@ export function readRun(data: Data, id: Id): RunState | undefined {
     ...(!ended && r.mode === 'plan' && r.status !== 'running' && { mode: 'plan' as const }),
     ...(text(r.reason) && r.reason.trim() && { reason: r.reason }),
     ...(text(r.touchedAt) && { touchedAt: r.touchedAt }),
+    ...(text(r.label) && r.label.trim() && { label: r.label.trim() }),
     ...((r.endedBy === 'done' || r.endedBy === 'finished') && { endedBy: r.endedBy }),
     values: readValues(r.values),
     // P-100: only a number this version can order by (anything else is left in the record as it is, and not read).
@@ -993,16 +1000,13 @@ export function queueKey(run: RunState): number {
 }
 const byStart = (a: RunState, b: RunState) => (a.startedAt < b.startedAt ? -1 : a.startedAt > b.startedAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const byQueue = (a: RunState, b: RunState) => queueKey(a) - queueKey(b) || byStart(a, b);
-const byTouch = (a: RunState, b: RunState) => ((a.touchedAt ?? '') < (b.touchedAt ?? '') ? -1 : (a.touchedAt ?? '') > (b.touchedAt ?? '') ? 1 : a.id < b.id ? 1 : -1);
 
 /**
- * P-100: home's queue — its rows, top first. Each routine with a run going is one row: its open run touched last
- * (should an import have left two), when its routine can be read and the run has a place.
+ * P-100: home's queue — its rows, top first. Each open run is its own row (a routine may have several), when its
+ * routine can be read and the run has a place.
  */
 export function queueRuns(data: Data): RunState[] {
-  const one = new Map<Id, RunState>();
-  for (const r of [...openRuns(data)].sort(byTouch)) one.set(r.routineId, r);
-  return [...one.values()].filter((r) => !!readRoutine(data, r.routineId) && !!place(data, r)).sort(byQueue);
+  return [...openRuns(data)].filter((r) => !!readRoutine(data, r.routineId) && !!place(data, r)).sort(byQueue);
 }
 
 /**
@@ -2593,12 +2597,12 @@ function end(data: Data, l: Loaded, by: 'done' | 'finished', env: Env, keepNote 
 function start(data: Data, routineId: Id, env: Env): Result {
   const s = readRoutine(data, routineId);
   if (!s || s.removedAt) return refuse(data, 'gone');
-  // Its tile reads Resume (or it was a double tap): one run of a routine at a time in this slice.
-  const had = openRuns(data).find((r) => r.routineId === routineId);
-  if (had) return { ...resume(data, had.id, env), runId: had.id };
   // Nothing to run yet (P-90): its Plan is where the first step is added; no run is made at the edge.
   const first = s.items[0];
   if (!first) return refuse(data, 'empty');
+  // A double tap: the run the last Start made is still the one running, so it answers again (no second run).
+  const made = lastStartedOf(data, routineId);
+  if (made) return done(data, { runId: made.id });
   const busy = runningElsewhere(data);
   if (busy) return refuse(data, 'running', { running: busy });
   const run: Run = {
@@ -2611,6 +2615,15 @@ function start(data: Data, routineId: Id, env: Env): Result {
     touchedAt: env.now,
   };
   return done(setStatus(putRun(data, run), run.id, 'running'), { runId: run.id });
+}
+
+/**
+ * The run of this routine that is running now, if any. Only one run runs at a time, so it is the one a
+ * repeated Start would otherwise duplicate. Other open runs of the routine do not count (they rest).
+ */
+function lastStartedOf(data: Data, routineId: Id): RunState | undefined {
+  const cur = currentRun(data);
+  return cur && cur.routineId === routineId && isRunning(data, cur) ? cur : undefined;
 }
 
 /** One thing runs at a time: what is running, for a start that is refused because of it. */
@@ -2688,6 +2701,15 @@ function setReason(data: Data, runId: Id, typed: string): Result {
   if (typeof l === 'string') return refuse(data, l);
   const reason = text(typed) && typed.trim() ? typed : undefined;
   return done(reason === l.raw.reason ? data : putRun(data, patched(l.raw, { reason })));
+}
+
+/** Execution_Label: tidied and capped at 60 characters; none (no field) when empty. Only this run is written. */
+function setLabel(data: Data, runId: Id, typed: string, env: Env): Result {
+  const l = load(data, runId);
+  if (typeof l === 'string') return refuse(data, l);
+  const label = tidy(typed).slice(0, 60).trim() || undefined;
+  if (label === l.raw.label) return done(data);
+  return done(putRun(data, patched(l.raw, { touchedAt: env.now, label })));
 }
 
 /** P-101 amendment (ruling 9): Start over at `level`. Its place: `moved` (as Jump to the start of a level), then the values inside it go. */
@@ -3314,7 +3336,8 @@ export function editRoutine(data: Data, routineId: Id, edit: RoutineEdit, env: E
     after = patched(routine, { words });
   } else {
     // Out of the lists. A run of it is ended or kept first (the confirm that reaches open runs is a later slice).
-    if (openRuns(data).some((r) => r.routineId === routineId)) return refuse(data, 'has-run');
+    const openCount = openRuns(data).filter((r) => r.routineId === routineId).length;
+    if (openCount > 0) return refuse(data, 'has-run', { openCount });
     after = patched(routine, { removedAt: env.now });
     // P-103: what only this routine (and its steps broken down) used is not left unreachable.
     freed = strandedBy(data, ownedFrom(data, routineId, true));
@@ -4050,6 +4073,8 @@ function verbOf(data: Data, verb: Verb, env: Env): Result {
       return pause(data, verb.runId, verb.reason, env);
     case 'reason':
       return setReason(data, verb.runId, verb.text);
+    case 'setLabel':
+      return setLabel(data, verb.runId, verb.label, env);
     case 'home':
       return home(data, verb.runId);
     case 'next':

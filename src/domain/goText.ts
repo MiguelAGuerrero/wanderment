@@ -73,11 +73,17 @@ export interface TileLine {
   parts?: StepPart[];
 }
 
+/** Routine executions (Req 3.7): how a run is named to assistive technology — its routine's name, then its label when it has one. */
+export function namedWith(name: string, label?: string): string {
+  return label ? `${name}, ${label}` : name;
+}
+
 /** How a tile reads (B-11 §9b, B-12 v8): the name, where it is — and in which mode — and Resume, Start or Plan. Never a count. */
 export function tileLine(tile: Tile, now = new Date()): TileLine {
   const button = tile.action === 'resume' ? 'Resume' : tile.action === 'plan' ? 'Plan' : 'Start';
-  const spoken = `${button} ${tile.name}`;
-  if (tile.state === 'idle') return { line: '', button, spoken, says: tile.name };
+  const who = namedWith(tile.name, tile.label);
+  const spoken = `${button} ${who}`;
+  if (tile.state === 'idle') return { line: '', button, spoken, says: who };
   // P-96: the step's words with the run's values in place (with none, exactly its words).
   const atParts: StepPart[] = tile.atParts ?? (tile.at ? [{ kind: 'text', text: tile.at }] : []);
   const at = tile.at === undefined ? undefined : partsText(atParts);
@@ -90,7 +96,7 @@ export function tileLine(tile: Tile, now = new Date()): TileLine {
     const since = tile.since ? sinceWords(tile.since, now) : '';
     const tail = since ? ` · since ${since}` : '';
     const line = `${pre}waiting for ${at ?? tile.waitingFor ?? ''}${tail}`;
-    return { mark: 'wait', line, ...(tile.reason && { reason: tile.reason }), button, spoken, says: [tile.name, line, tile.reason].filter(Boolean).join(', '), ...parts('waiting for ', tail) };
+    return { mark: 'wait', line, ...(tile.reason && { reason: tile.reason }), button, spoken, says: [who, line, tile.reason].filter(Boolean).join(', '), ...parts('waiting for ', tail) };
   }
   // P-101 (ruling 4): every paused run reads the same way — at the edge, as Plan says it: "nothing next yet".
   const line = at ? `${pre}at ${at}` : tile.asking && tile.action === 'plan' ? 'nothing next yet' : '';
@@ -102,7 +108,7 @@ export function tileLine(tile: Tile, now = new Date()): TileLine {
     button,
     spoken,
     // The one that is running says so (the others say paused, or waiting).
-    says: [tile.name, paused ? `paused${line ? `${at && !pre ? ' ' : ', '}${line}` : ''}` : ['running', line].filter(Boolean).join(', '), tile.reason].filter(Boolean).join(', '),
+    says: [who, paused ? `paused${line ? `${at && !pre ? ' ' : ', '}${line}` : ''}` : ['running', line].filter(Boolean).join(', '), tile.reason].filter(Boolean).join(', '),
     ...(at && parts('at ')),
   };
 }

@@ -4,10 +4,10 @@
  * (P-95): making something new is the New tile's, never a row here. Nothing starts until a row is
  * chosen; Return takes the first. Pure.
  */
+import { fold } from './fold';
 import { normalizeName } from './model';
 import { openRuns, readRoutine, Seq } from './run';
 import { homeTiles, Tile } from './runView';
-import { fold } from './fold';
 import { Data, Id } from './types';
 
 export interface StartRow {
@@ -57,18 +57,21 @@ export function searchStarts(data: Data, query: string): StartRow[] {
   // Each distinct thing once: a tile before a routine before an unnamed thing of the same name.
   const taken = new Set<string>();
   const onHome = new Set<Id>();
+  // A routine whose tile is idle already offers `start`; one with open runs has only `resume` tiles.
+  const idle = new Set<Id>();
   for (const tile of tiles) {
     onHome.add(tile.routineId);
+    if (tile.action !== 'resume' && tile.action !== 'plan') idle.add(tile.routineId);
     taken.add(normalizeName(tile.name));
-    if ([tile.name, tile.at, tile.reason, tile.waitingFor].some((t) => startsWithWords(t, typed))) rows.push(tileRow(tile));
+    if ([tile.name, tile.label, tile.at, tile.reason, tile.waitingFor].some((t) => startsWithWords(t, typed))) rows.push(tileRow(tile));
   }
   const all = Object.keys(data.routines)
     .map((id) => readRoutine(data, id))
-    .filter((s): s is Seq => !!s && !s.removedAt && !onHome.has(s.id))
+    .filter((s): s is Seq => !!s && !s.removedAt)
     .sort(firstMade);
   for (const s of all.filter((x) => x.named)) {
     taken.add(normalizeName(s.words));
-    if (startsWithWords(s.words, typed)) rows.push({ kind: 'routine', words: s.words, action: 'start', routineId: s.id });
+    if (!idle.has(s.id) && startsWithWords(s.words, typed)) rows.push({ kind: 'routine', words: s.words, action: 'start', routineId: s.id });
   }
   // An unnamed thing is its own row only when it stands alone: not part of a routine (a kept
   // breakdown), not belonging to a run still going, and no routine has its name. Of several with the
@@ -77,7 +80,7 @@ export function searchStarts(data: Data, query: string): StartRow[] {
   for (const id of Object.keys(data.routines)) for (const item of readRoutine(data, id)?.items ?? []) if ('ref' in item) referenced.add(item.ref);
   const going = new Set(openRuns(data).map((r) => r.id));
   const newest = new Map<string, Seq>();
-  for (const s of all.filter((x) => !x.named && !referenced.has(x.id) && !(x.ownerRunId && going.has(x.ownerRunId)))) {
+  for (const s of all.filter((x) => !x.named && !onHome.has(x.id) && !referenced.has(x.id) && !(x.ownerRunId && going.has(x.ownerRunId)))) {
     const name = normalizeName(s.words);
     if (name && !taken.has(name) && startsWithWords(s.words, typed)) newest.set(name, s);
   }

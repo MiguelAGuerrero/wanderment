@@ -1478,7 +1478,8 @@ test.describe('data written by the build before', () => {
 
     // (P-96: the paused run opens home — was its paused screen, then Back.)
     await openGo(page);
-    const t = tile(page, 'Apply for jobs');
+    // (Routine executions, rewritten: the backup holds two open runs of this routine and home now shows a tile for each; this one is the run with the changes.)
+    const t = tile(page, 'Apply for jobs').and(page.locator('[data-run="p90-008"]'));
     await t.getByRole('button', { name: 'Plan Apply for jobs', exact: true }).click();
     const p = plan(page);
     // (P-111, rewritten: was the title 'Apply for jobs' and the whole sequence, every step broken down open in place —
@@ -1513,7 +1514,8 @@ test.describe('data written by the build before', () => {
     await importBackup(page, PREVIOUS_BUILD_BACKUP);
     // (P-96: the paused run opens home — was its paused screen, then Back.)
     await openGo(page);
-    await tile(page, 'Apply for jobs').getByRole('button', { name: 'Plan Apply for jobs', exact: true }).click();
+    // (Routine executions, rewritten: two open runs of this routine are two tiles; this is the run with the changes.)
+    await tile(page, 'Apply for jobs').and(page.locator('[data-run="p90-008"]')).getByRole('button', { name: 'Plan Apply for jobs', exact: true }).click();
     const p = plan(page);
     await expect(p.notice).toContainText('Kept this run’s changes in Apply for jobs');
     await p.undo.click();
@@ -1671,7 +1673,8 @@ test.describe('P-95 audit F1', () => {
     await importBackup(page, PREVIOUS_BUILD_BACKUP);
     // (P-96: the paused run opens home — was its paused screen, then Back.)
     await openGo(page);
-    await tileBody(page, 'Apply for jobs').click();
+    // (Routine executions, rewritten: two open runs of this routine are two tiles; this is the run with the changes.)
+    await tile(page, 'Apply for jobs').and(page.locator('[data-run="p90-008"]')).getByTestId('go-tile-body').click();
     await expect(page).toHaveURL(/\/go\/run\/p90-008$/);
     const r = runner(page);
     await expect(r.screen).toBeVisible();

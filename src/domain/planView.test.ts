@@ -354,7 +354,7 @@ describe('home tiles and the prompt show the mode', () => {
 
   it('the prompt: P-101 (ruling 4; was "a planning run’s row takes you into its Plan"): a run opened in Plan is paused — its row resumes it; P-95: no "New: <words>" row', () => {
     const rows = searchStarts(inPlan(), 'apply');
-    expect(rows.map((r) => [r.kind, r.words, r.action, r.runId])).toEqual([['tile', 'Apply to Acme', 'resume', 'A']]);
+    expect(rows.map((r) => [r.kind, r.words, r.action, r.runId])).toEqual([['tile', 'Apply to Acme', 'resume', 'A'], ['routine', 'Apply to Acme', 'start', undefined]]);
     expect(searchStarts(inPlan(), '').map((r) => r.action)).toEqual(['resume', 'start']);
   });
 });

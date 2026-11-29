@@ -78,7 +78,7 @@ const READ: { [K in Collection]: (raw: unknown, key: string, bad: Bad) => Record
   },
   runs(raw, key, bad) {
     const r = raw as Partial<Run> | null;
-    if (!isRecord(r) || typeof r.routineId !== 'string' || typeof r.startedAt !== 'string' || !textOrAbsent(r.parentRunId) || !textOrAbsent(r.endedAt) || !textOrAbsent(r.waitingSince)) {
+    if (!isRecord(r) || typeof r.routineId !== 'string' || typeof r.startedAt !== 'string' || !textOrAbsent(r.parentRunId) || !textOrAbsent(r.endedAt) || !textOrAbsent(r.waitingSince) || (r.label !== undefined && typeof r.label !== 'string')) {
       bad('A run in the backup is malformed.');
       return undefined;
     }

@@ -182,3 +182,21 @@ describe('a Return the old app kept across its reload (logMarked)', () => {
     expect(st().toLog).toBeUndefined();
   });
 });
+
+describe('several runs of one routine', () => {
+  it('startRoutine with a run open makes a second run, setRunLabel leaves an Undo, and a refused removal carries openCount', () => {
+    const first = going();
+    const routineId = st().data.runs[first].routineId;
+    st().pauseRun(first);
+    const second = st().startRoutine(routineId);
+    if (!second.ok || !second.runId) throw new Error('Start was refused');
+    expect(second.runId).not.toBe(first);
+    expect(Object.keys(st().data.runs)).toHaveLength(2);
+    const labelled = st().setRunLabel(second.runId, ' for the ad ');
+    expect(labelled.ok).toBe(true);
+    expect(st().data.runs[second.runId].label).toBe('for the ad');
+    expect(st().undo).toBeDefined();
+    const removed = st().editRoutine(routineId, { kind: 'removeRoutine' });
+    expect(removed).toMatchObject({ ok: false, reason: 'has-run', openCount: 2 });
+  });
+});

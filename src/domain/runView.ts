@@ -383,8 +383,10 @@ export interface Tile {
   partLevel?: number;
   /** P-117: the row marked as next — the first row that is not waiting (what the filled button at the bottom does). */
   next?: true;
-  /** P-117: the row's own key on home (a run's row: its routine; a part's: run/part). */
+  /** P-117: the row's own key on home (a run's row: its run's id; a part's: run/part). */
   row?: string;
+  /** Execution_Label: what the person called its run, to tell it from other runs of the routine. Absent when none. */
+  label?: string;
 }
 
 const INSIDE_ENV = { now: '1970-01-01T00:00:00.000Z', id: () => 'f1-inside' };
@@ -450,6 +452,7 @@ function tileOf(data: Data, s: Seq, run: RunState | undefined, current: Id | und
     ...(atItem && { atParts: partsFor(data, atRun, wordsOf(data, run, atItem), atFrames) }),
     ...(values.length && { values: values.map((e) => shownOf(data, e, scope)) }),
     runId: run.id,
+    ...(run.label && { label: run.label }),
     state: isWait(atItem) ? 'waiting' : isRunning(data, run) ? 'running' : 'paused',
     ...(atItem ? { at: wordsOf(data, run, atItem) } : { asking: true as const }),
     ...(reason && { reason }),
@@ -549,17 +552,22 @@ const markedRun = (data: Data): Id | undefined => (currentRun(data) ?? [...openR
 
 /**
  * Home's tiles: every routine that is on home or has a run going, in a FIXED order (when each was
- * first made; nothing is ranked). A removed routine is a tile only while a run of it is going.
+ * first made; nothing is ranked). Each open run is a tile of its own (a routine may have several, the one
+ * touched last first); a routine on home with none keeps one idle tile. A removed routine is a tile only
+ * while a run of it is going.
  */
 export function homeTiles(data: Data): Tile[] {
-  const open = new Map<Id, RunState>();
-  for (const r of [...openRuns(data)].sort(lastTouched).reverse()) open.set(r.routineId, r);
+  const open = new Map<Id, RunState[]>();
+  for (const r of [...openRuns(data)].sort(lastTouched)) open.set(r.routineId, [...(open.get(r.routineId) ?? []), r]);
   const current = markedRun(data);
   return Object.keys(data.routines)
     .map((id) => readRoutine(data, id))
     .filter((s): s is Seq => !!s && (open.has(s.id) || (s.home && !s.removedAt)))
     .sort(firstMade)
-    .map((s) => tileOf(data, s, open.get(s.id), current));
+    .flatMap((s) => {
+      const runs = open.get(s.id);
+      return runs?.length ? runs.map((r) => tileOf(data, s, r, current)) : [tileOf(data, s, undefined, current)];
+    });
 }
 
 /**
@@ -587,7 +595,7 @@ export function homeQueue(data: Data): Tile[] {
   const rows = queueRows(data).flatMap((r): Tile[] => {
     const t = tiles.get(r.run.id);
     if (!t) return [];
-    if (r.part === undefined) return [{ ...t, row: t.routineId }];
+    if (r.part === undefined) return [{ ...t, row: r.run.id }];
     const p = partRow(data, t, r.run, r.level!, r.part);
     return p ? [p] : [];
   });
@@ -692,6 +700,10 @@ export interface RunnerView {
   routineId: Id;
   /** The run's routine (its first layer). */
   name: string;
+  /** Execution_Label of the run, when it has one. */
+  label?: string;
+  /** When the run was started (ISO): shown beside the name when there is no label and the routine has several open runs. */
+  startedAt: string;
   /** running / paused: the run the app is on. left: open, but not the one the app is on. ended. */
   status: 'running' | 'paused' | 'left' | 'ended';
   /** The context line: the level it is in ("Done with <level>")… */
@@ -830,6 +842,8 @@ export function runnerView(data: Data, runId: Id): RunnerView | undefined {
     runId,
     routineId: run.routineId,
     name: readRoutine(data, run.routineId)?.words ?? '',
+    ...(run.label && { label: run.label }),
+    startedAt: run.startedAt,
     status: run.endedAt ? 'ended' : (run.status ?? 'left'),
     ...named,
     depth: frames.length,
@@ -1541,6 +1555,7 @@ const LABELS: Record<Acted, string> = {
   plan: 'Plan',
   pause: 'Pause',
   reason: 'Reason',
+  setLabel: 'Label',
   home: 'Home',
   next: 'Next',
   done: 'Done',

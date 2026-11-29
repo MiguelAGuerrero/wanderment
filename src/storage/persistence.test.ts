@@ -1565,6 +1565,8 @@ describe('holding the data only while the page is visible (P-29 part B)', () => 
       resumeRun: { args: ['n1'], setup: going({ status: 'paused' }) },
       pauseRun: { args: ['n1', 'lunch'], setup: going() },
       setPauseReason: { args: ['n1', 'need the ad'], setup: going({ status: 'paused' }) },
+      // Routine executions: a label on a run (a named run is a change to its record).
+      setRunLabel: { args: ['n1', 'for the ad'], setup: going({ status: 'paused' }) },
       leaveRun: { args: ['n1'], setup: going({ status: 'paused' }) },
       nextStep: { args: ['n1'], setup: going() },
       doneLevel: { args: ['n1'], setup: going() },
