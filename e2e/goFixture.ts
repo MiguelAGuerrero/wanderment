@@ -46,6 +46,8 @@ export interface RunSpec {
   /** This-run changes as the build before P-90 stored them (raw): Plan folds them into the routine when first opened. */
   changes?: unknown[];
   reason?: string;
+  /** Routine executions: its label, as stored. */
+  label?: string;
   /** For a run resting on a wait: since when. */
   waitingDaysAgo?: number;
   startedDaysAgo?: number;
@@ -106,6 +108,7 @@ export function goBackup(routines: RoutineSpec[], runs: RunSpec[] = [], now = Da
       ...(run.status && { status: run.status }),
       ...(run.mode && { mode: run.mode }),
       ...(run.reason && { reason: run.reason }),
+      ...(run.label && { label: run.label }),
       ...(run.values && { values: run.values }),
       touchedAt: iso(now - (run.touchedMinutesAgo ?? 5) * 60_000),
     };
