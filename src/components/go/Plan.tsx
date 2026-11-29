@@ -1048,7 +1048,7 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
       {!!aboveOf([menuRow]) && (
         <MenuItem
           label="Make it a smaller step"
-          spoken={`Make ${menuRow.words} a smaller step of the step above`}
+          spoken={`Make it a smaller step: ${menuRow.words}, under the step above`}
           testID="go-plan-indent"
           onPress={() => {
             close();
@@ -1059,7 +1059,7 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
       {!!parentRow(menuRow) && (
         <MenuItem
           label="Take it out"
-          spoken={`Take ${menuRow.words} out of ${parentRow(menuRow)!.words}`}
+          spoken={`Take it out: ${menuRow.words}, out of ${parentRow(menuRow)!.words}`}
           testID="go-plan-outdent"
           onPress={() => {
             close();

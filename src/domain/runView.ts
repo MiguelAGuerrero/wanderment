@@ -1649,7 +1649,6 @@ export function whatChanged(data: Data, verb: Verb | { kind: 'editRoutine'; rout
       return `Removed ${item(e.item)}${own ? ' and its smaller steps' : ''}${lastRepeating(e.item) ? WENT : ''}`;
     }
     if (e.kind === 'move') return `Moved ${item(e.item)}${e.by < 0 && lastRepeating(e.item) ? WENT : ''}`;
-    if (e.kind === 'reword') return `Changed ${item(e.item)}`;
     // P-118: steps moved together, grouped, taken apart, copied or removed together.
     if ('items' in e || e.kind === 'ungroup') {
       const ids = e.kind === 'ungroup' ? [e.item] : Array.isArray(e.items) ? e.items : [];
@@ -1668,6 +1667,7 @@ export function whatChanged(data: Data, verb: Verb | { kind: 'editRoutine'; rout
         return `Moved ${some}${into ? ` into ${quoted(into.words)}` : ''}`;
       }
     }
+    if (e.kind === 'reword') return `Changed ${item(e.item)}`;
     if (e.kind === 'breakDown') return `Broke down ${item(e.item)}`;
     if (e.kind === 'toWait') return `Made ${item(e.item)} a wait`;
     // P-110: a step whose words name a routine, made a call to it.

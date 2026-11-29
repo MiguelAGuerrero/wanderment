@@ -304,7 +304,7 @@ export type RoutineEdit =
   | { kind: 'addAny'; after?: Id | null; parts?: string[] }
   /**
    * P-118: steps taken out of this sequence and put, in their order, in `into` (absent: this one) after `after`
-   * (absent: at the end; null: first) ΓÇö one edit, one Undo. `into` is this routine's own: itself, a step broken down,
+   * (absent: at the end; null: first) — one edit, one Undo. `into` is this routine's own: itself, a step broken down,
    * a for each or an In any order block of it, or the routine itself from inside one. Refused `cannot` for anywhere
    * else, for a block put inside itself, and for a step an In any order block would not take as a part (a wait, a
    * routine, a for each, another block, a routine's name as a step); `no-such-step` for a step or `after` that is not there.
@@ -317,7 +317,7 @@ export type RoutineEdit =
    */
   | { kind: 'nest'; items: Id[]; under: Id; in?: Id }
   /**
-   * P-118: steps of this sequence wrapped in a new block at the place of the first of them ΓÇö a step broken down
+   * P-118: steps of this sequence wrapped in a new block at the place of the first of them — a step broken down
    * (`step`: its words), a for each (as Add's), or an In any order block. Refused `cannot` when they stand on both sides of
    * Repeat from here, or are not what the block takes (see `moveTo`).
    */
@@ -3128,6 +3128,7 @@ export function editRoutine(data: Data, routineId: Id, edit: RoutineEdit, env: E
   const has = (id: Id) => s.items.some((i) => i.id === id);
   // P-99: a block's parts are steps, or steps broken down.
   if (s.any && ['addWait', 'addCall', 'addEach', 'addSlot', 'addAny', 'toCall', 'toWait', 'divider', 'repeat', 'rename', 'keptList'].includes(edit.kind)) return refuse(data, 'cannot');
+  if (edit.kind === 'moveTo' || edit.kind === 'nest' || edit.kind === 'group' || edit.kind === 'ungroup' || edit.kind === 'duplicate' || edit.kind === 'removeMany') return restructure(data, routine, s, edit, env);
   let after: Routine | undefined;
   /** P-103: the named routines this edit leaves nothing using — each gets its tile on home, in the same write. */
   let freed: Routine[] = [];
@@ -3147,7 +3148,6 @@ export function editRoutine(data: Data, routineId: Id, edit: RoutineEdit, env: E
     const item = s.items.find((i) => i.id === edit.item);
     if (!item) return refuse(data, 'no-such-step');
     if (!isStep(item) || slotOf(item) || outOf(item)) return refuse(data, 'not-a-step');
-  if (edit.kind === 'moveTo' || edit.kind === 'nest' || edit.kind === 'group' || edit.kind === 'ungroup' || edit.kind === 'duplicate' || edit.kind === 'removeMany') return restructure(data, routine, s, edit, env);
     const t = typeof edit.routine === 'string' ? readRoutine(data, edit.routine) : undefined;
     if (!t || t.removedAt) return refuse(data, 'gone');
     if (!t.named) return refuse(data, 'cannot');
@@ -3324,27 +3324,7 @@ export function editRoutine(data: Data, routineId: Id, edit: RoutineEdit, env: E
   return done(resettle(data, freed.reduce((d, r) => putRoutine(d, patched(r, { home: true })), next), env));
 }
 
-/**
- * P-103 (audit F-7): what goes with a removal — `id` itself when `own` (the routine removed, or a step broken
- * down), and every unnamed sequence (step broken down) inside what goes — and the named routines it uses.
- */
-function ownedFrom(data: Data, id: Id, own: boolean): { gone: Set<Id>; used: Set<Id> } {
-  const gone = new Set<Id>();
-  const used = new Set<Id>();
-  if (!own) {
-    used.add(id);
-    return { gone, used };
-  }
-  const walk = (seq: Id) => {
-    if (gone.has(seq)) return;
-    gone.add(seq);
-    for (const i of readRoutine(data, seq)?.items ?? []) {
-      if (!isRef(i)) continue;
-      if (readRoutine(data, i.ref)?.named === false) walk(i.ref);
-      else used.add(i.ref);
-    }
-  };
-/** P-118: an item an In any order block takes as a part ΓÇö a plain step, or a step broken down. */
+/** P-118: an item an In any order block takes as a part — a plain step, or a step broken down. */
 function partOk(data: Data, i: Item): boolean {
   if (isRef(i)) {
     const b = readRoutine(data, i.ref);
@@ -3401,7 +3381,7 @@ function cloneItems(data: Data, raws: unknown[], env: Env, put: (r: Routine) => 
 }
 
 /**
- * P-118: the edits that change how a sequence's steps nest ΓÇö taken to another level (`moveTo`, `nest`), wrapped in a
+ * P-118: the edits that change how a sequence's steps nest — taken to another level (`moveTo`, `nest`), wrapped in a
  * block (`group`), a block taken apart (`ungroup`), copied (`duplicate`) or removed together (`removeMany`). Each is one
  * edit, so one Undo; every open run is kept standing as for any other (`resettle`).
  */
@@ -3529,6 +3509,26 @@ function restructure(data: Data, routine: Routine, s: Seq, edit: Extract<Routine
   return done(resettle(d, putRoutine(d, patched(routine, { items: raw, repeatFrom: from })), env));
 }
 
+/**
+ * P-103 (audit F-7): what goes with a removal — `id` itself when `own` (the routine removed, or a step broken
+ * down), and every unnamed sequence (step broken down) inside what goes — and the named routines it uses.
+ */
+function ownedFrom(data: Data, id: Id, own: boolean): { gone: Set<Id>; used: Set<Id> } {
+  const gone = new Set<Id>();
+  const used = new Set<Id>();
+  if (!own) {
+    used.add(id);
+    return { gone, used };
+  }
+  const walk = (seq: Id) => {
+    if (gone.has(seq)) return;
+    gone.add(seq);
+    for (const i of readRoutine(data, seq)?.items ?? []) {
+      if (!isRef(i)) continue;
+      if (readRoutine(data, i.ref)?.named === false) walk(i.ref);
+      else used.add(i.ref);
+    }
+  };
   walk(id);
   return { gone, used };
 }

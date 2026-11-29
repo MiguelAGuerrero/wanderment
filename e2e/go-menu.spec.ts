@@ -35,7 +35,8 @@ test('(1) ≥ 340 px: the grip pressed opens Move up · Move down (unavailable a
   await editPlan(page); // (P-115, rewritten: Plan opens read-only — Edit first.)
   await p.more('Three').click();
   const trimmed = await arrived(page, 'go-plan-menu');
-  await expect(menuItems(trimmed)).toHaveText(['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Remove']);
+  // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+  await expect(menuItems(trimmed)).toHaveText(['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Choose steps', 'Make it a smaller step', 'Duplicate', 'Remove']);
   await closeMenu(page, 'go-plan-menu');
   // The grip: its own menu, at the grip, named for it.
   await gripOf(page, 'Three').click();
@@ -77,7 +78,8 @@ test('(1) under 340 px (no grip): the step’s ··· menu has Move up · Move d
   await expect(p.screen.getByTestId('go-plan-grip')).toHaveCount(0);
   await p.more('Two').click();
   let menu = await arrived(page, 'go-plan-menu');
-  await expect(menuItems(menu)).toHaveText(['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Move up', 'Move down', 'Remove']);
+  // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+  await expect(menuItems(menu)).toHaveText(['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Move up', 'Move down', 'Choose steps', 'Make it a smaller step', 'Duplicate', 'Remove']);
   await menu.getByRole('menuitem', { name: 'Move up', exact: true }).click();
   await expectSteps(page, ['Two', 'One', 'Three', 'Four', 'Five']);
   await expect(p.more('Two')).toBeFocused();

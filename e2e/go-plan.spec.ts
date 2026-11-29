@@ -321,13 +321,15 @@ test.describe('Plan edits change the routine, each with an Undo that stays until
     const menu = await arrived(page, 'go-plan-menu');
     await expect(menu).toHaveRole('menu');
     await expect(menu).toHaveAccessibleName('Vibe check');
-    await expect(menuItems(menu)).toHaveText(['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Remove']);
+    // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+    await expect(menuItems(menu)).toHaveText(['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Choose steps', 'Make it a smaller step', 'Duplicate', 'Remove']);
     // Nothing retired is offered (P-102): no wait is made, no move is on the menu.
     await expect(menu.getByText(/Make it a wait|Move up|Move down|Change the words/)).toHaveCount(0);
     // (Audit F2: its only Close is for screen readers — last, not drawn.)
     await expect(menu.locator('[data-sr-close]')).toHaveText('Close');
     // A line between Gives… and Remove; Remove last, red with at least 4.5:1 on the menu.
-    expect(await menu.evaluate((m) => [...m.querySelectorAll('[role="menuitem"]:not([data-sr-close]), [role="separator"]')].map((e) => e.getAttribute('role') === 'separator' ? '—' : (e as HTMLElement).innerText))).toEqual(['Edit', 'Add a step after', 'Break it down', 'Gives…', '—', 'Remove']);
+    // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+    expect(await menu.evaluate((m) => [...m.querySelectorAll('[role="menuitem"]:not([data-sr-close]), [role="separator"]')].map((e) => e.getAttribute('role') === 'separator' ? '—' : (e as HTMLElement).innerText))).toEqual(['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Choose steps', 'Make it a smaller step', 'Duplicate', '—', 'Remove']);
     const colours = await menu.evaluate((m) => {
       const remove = [...m.querySelectorAll('[role="menuitem"]:not([data-sr-close])')].at(-1)!;
       const words = [...remove.querySelectorAll('*')].find((e) => e.textContent === 'Remove' && e.children.length === 0)!;
@@ -497,7 +499,8 @@ test.describe('Plan edits change the routine, each with an Undo that stays until
       await editPlan(page); // (P-115, rewritten: Plan opens read-only — Edit first.)
       await p.more(words).click();
       const menu = await arrived(page, 'go-plan-menu');
-      await expect(menuItems(menu)).toHaveText(['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Remove']);
+      // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+      await expect(menuItems(menu)).toHaveText(['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Choose steps', 'Duplicate', 'Remove']);
       await expect(menu.getByText(/wait/i)).toHaveCount(0);
       await closeMenu(page, 'go-plan-menu');
     }
@@ -505,7 +508,8 @@ test.describe('Plan edits change the routine, each with an Undo that stays until
     await expect(p.row('Vibe check')).toHaveAttribute('data-kind', 'wait');
     await p.more('Vibe check').click();
     const menu = await arrived(page, 'go-plan-menu');
-    await expect(menuItems(menu)).toHaveText(['Edit', 'Add a step after', 'Make it a step', 'Remove']);
+    // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+    await expect(menuItems(menu)).toHaveText(['Edit', 'Add a step after', 'Make it a step', 'Choose steps', 'Make it a smaller step', 'Duplicate', 'Remove']);
     await menu.getByRole('menuitem', { name: 'Make it a step', exact: true }).click();
     await expect(p.row('Vibe check')).toHaveAttribute('data-kind', 'step');
     await expect(p.here).toHaveAccessibleName('Here, Vibe check');
@@ -513,7 +517,8 @@ test.describe('Plan edits change the routine, each with an Undo that stays until
     await expectEdit(page, 'Made “Vibe check” a step');
     // Now a step: it can't be made a wait again.
     await p.more('Vibe check').click();
-    await expect(menuItems(await arrived(page, 'go-plan-menu'))).toHaveText(['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Remove']);
+    // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+    await expect(menuItems(await arrived(page, 'go-plan-menu'))).toHaveText(['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Choose steps', 'Make it a smaller step', 'Duplicate', 'Remove']);
     await closeMenu(page, 'go-plan-menu');
     await undoEdit(page);
     await expect(p.row('Vibe check')).toHaveAttribute('data-kind', 'wait');
@@ -855,7 +860,8 @@ test.describe('Plan edits change the routine, each with an Undo that stays until
     // (P-98, rewritten: and Copy…, after Tags….)
     // (P-109, rewritten: and Places…, after Tags….)
     // (P-115, rewritten: in Edit — Copy… and Start over are read-only Plan's, which changes nothing in the draft.)
-    await expect(menuItems(sheet)).toHaveText(['Change the name', 'Tags…', 'Places…']);
+    // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+    await expect(menuItems(sheet)).toHaveText(['Change the name', 'Choose steps', 'Tags…', 'Places…']);
     await sheet.getByRole('menuitem', { name: 'Change the name', exact: true }).click();
     await expect(p.typed).toHaveValue('Test out the app');
     await p.typed.fill('Apply to Acme');
@@ -877,7 +883,8 @@ test.describe('Plan edits change the routine, each with an Undo that stays until
     // (P-98, rewritten: and Copy…, after Tags….)
     // (P-109, rewritten: and Places…, after Tags….)
     // (P-115, rewritten: in Edit — Copy… is read-only Plan's.)
-    await expect(menuItems(sheet)).toHaveText(['Change the name', 'Tags…', 'Places…', 'Add Repeat from here', 'Remove Apply to Initech']);
+    // (P-118, rewritten: and Choose steps, after Change the name.)
+    await expect(menuItems(sheet)).toHaveText(['Change the name', 'Choose steps', 'Tags…', 'Places…', 'Add Repeat from here', 'Remove Apply to Initech']);
     await expect(sheet.getByRole('separator')).toHaveCount(1);
     await expect(menuItems(sheet).last()).toHaveAttribute('data-danger', 'true');
     await sheet.getByRole('menuitem', { name: 'Remove Apply to Initech', exact: true }).click();
@@ -1361,7 +1368,8 @@ test.describe('must handle', () => {
     await p.more('Hand studies of my left hand').click();
     // (P-102: Add a step after · a line · Remove — was: … Move up · Move down · Remove this step · Close.)
     // (P-98, rewritten: a call's menu opens its routine's Plan — Open — first.)
-    await expect(menuItems(await arrived(page, 'go-plan-menu'))).toHaveText(['Open', 'Add a step after', 'Remove']);
+    // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+    await expect(menuItems(await arrived(page, 'go-plan-menu'))).toHaveText(['Open', 'Add a step after', 'Choose steps', 'Make it a smaller step', 'Duplicate', 'Remove']);
     await page.keyboard.press('Escape');
     await planMenu(page, 'Add the shadows', 'Edit');
     await planType(page, 'Add the darkest shadows');

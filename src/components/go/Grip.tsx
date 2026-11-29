@@ -74,7 +74,7 @@ export function Grip({ words, onStart, onMove, onDrop, onPress, gripRef, ink, te
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
-      end(to);
+      end(to, dx);
     };
     const up = (e: PointerEvent) => stop(e, start.current === null ? undefined : e.clientY - start.current, e.clientX - startX.current);
     const cancel = (e: PointerEvent) => stop(e, undefined);
@@ -83,6 +83,7 @@ export function Grip({ words, onStart, onMove, onDrop, onPress, gripRef, ink, te
       id = e.pointerId;
       pointer.current = e.pointerId;
       start.current = e.clientY;
+      startX.current = e.clientX;
       dragging.current = false;
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
@@ -104,6 +105,7 @@ export function Grip({ words, onStart, onMove, onDrop, onPress, gripRef, ink, te
     : {
         onStartShouldSetResponderCapture: (e: Touch) => {
           start.current = e.nativeEvent.pageY;
+          startX.current = e.nativeEvent.pageX;
           return false;
         },
         onMoveShouldSetResponder: (e: Touch) => start.current !== null && Math.abs(e.nativeEvent.pageY - start.current) > DRAG_PX,

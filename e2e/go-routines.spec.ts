@@ -196,7 +196,7 @@ for (const size of [
       await expect(dialog.getByRole('heading')).toHaveText('Remove “zine issue”?');
       await expect(dialog.getByTestId('go-confirm-body')).toHaveText('It goes from My routines, with its steps.');
       await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
-      // (Settled first: axe read the red Remove mid fade-in, half see-through, as too faint ΓÇö a flake at base too.)
+      // (Settled first: axe read the red Remove mid fade-in, half see-through, as too faint — a flake at base too.)
       await expect(dialog).toHaveCSS('opacity', '1');
       await expectNoSeriousViolations(page);
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();

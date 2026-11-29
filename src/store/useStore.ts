@@ -858,7 +858,7 @@ export const useStore = create<State>()((set, get) => ({
   editDraft: gated<State['editDraft']>(refused, (rootId, seq, edit) => {
     const r = draftEdit(get().data, rootId, { seq, edit }, envNow());
     // As Plan's edits on the routine: quiet, but a removed step (and Copy, and the Places sheet's) is said.
-    // (P-118: and so is what a selection does to several steps at once ΓÇö group, take apart, copy, remove.)
+    // (P-118: and so is what a selection does to several steps at once — group, take apart, copy, remove.)
     const loud = edit.kind === 'remove' || edit.kind === 'copy' || BULK_EDITS.has(edit.kind) || PLACE_EDITS.has(edit.kind);
     return drafted(rootId, r, r.ok ? { text: r.said ?? '', label: edit.kind === 'copy' ? LABEL_COPY : EDIT_LABEL, quiet: !loud } : undefined);
   }),
