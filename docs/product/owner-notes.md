@@ -18,6 +18,61 @@ Led to: <P-## / brief B-## / nothing yet>
 
 ---
 
+## 2026-11-30 — Mindstream absorbs this app: the engine and behaviour survive, not the UI
+"This seems like a good default, but now considering the context of where this app is developing, it might
+have to be rolled into the Mindstream app that I have as a tool, because fundamentally now they're almost
+the same, and that this is a context management aspect of the same philosophy that Mindstream is
+applying."
+Then: "I want my team to absorb this app, and then I want you to do an assessment on the underlying engine,
+because I believe this app's engine is more sophisticated than Mindstream's. Period. What survives is just
+the behavior. The UI is going to have to change to be more minimal. I want to strip back the pixel art
+aesthetic and just be very plain, very bare, almost outline-ish in terms of look. And still afford
+convenient, well, still afford the user the ability to navigate the routines within Mindstream's look and
+feel. So we don't have to port the templates, we just have to port the behaviors and the functions and the
+models and behavior."
+Interpretation (ours): "my team" read as "Mindstream" (MiguelAGuerrero/mindstream, Vue 3 + Vuetify +
+Pinia + IndexedDB). Mindstream survives; this app's engine, models and behaviours are ported into it; the
+library's templates are not; the UI is Mindstream's, made plainer (outline-ish, no pixel art). First step:
+an engine assessment of both.
+Led to: the engine assessment.
+
+## 2026-11-30 — The pivot: one specific application, creative pursuits (making an artifact)
+"The pivot I need to make is that I believe, to actually realize the full potential of this app, I should
+instead focus less on generalizability and instead focus on a specific application of a routine towards a
+specific outcome. The specific outcome in this case is creative pursuits: the creation of an artifact.
+The reason why we need this approach is because it grounds the app's engine in a familiar domain and
+develops the user's intuition, such that they can better engage with the discipline of programmatic
+thinking towards goal setting. In order to do this, there would have to be a generalized routine to
+represent a starting template of how to iterate, redefine, and improve yourself towards creating something
+recursively."
+
+Answered in chat:
+- Domain: "Any artifact" — one shared loop; the medium is the person's words; never assume a craft.
+- The template (sketch: Make → Look → Learn → Redefine, repeating, parts made recursively): "Close, but
+  adjust" (adjustment to come).
+- The general-purpose pieces (library methods, composer starts, one-off tasks): "We're going to reimagine
+  it."
+- Process: "Brief first" — a brief (B-21) with journeys through one real artifact, the template, and what
+  changes on Home, New and the runner, with a mock-up; approved before building.
+Led to: B-21 (to draft).
+
+- On the template, in chat: "The idea is that any creative pursuit has to be broken down into subproblems,
+  for which each problem produces an artifact that feeds back into its parental context. The parental
+  context is a project from which those subproblems are derived. The idea is that you can recursively break
+  down gaps in skill, gaps in resources, or any sort of gaps through an inquiry-based, almost
+  scientific-like process. Each recursive step produces something that feeds directly back into the context
+  while also maintaining focus and a little bit of freedom to explore, practice, investigate, and reflect on
+  subproblems that, in your own context, may seem irrelevant. The process, by its very nature, encodes that
+  everything eventually produces something that feeds back into your overall pursuit. Often, just enough
+  context so that you can think more clearly on what you have to do in terms of the next steps to cover
+  your weaknesses, while feeling empowered and confident that what you're doing is valuable"
+
+- On the inquiry loop (Ask → Try → Reflect → smaller gaps → Make artifact), in chat: "Sort of. To solve the
+  problem of learning enough to the ideas that context establishes an area of relevancy as well as clarity
+  on what to do next. So that they're always doing something the function or routine is general enough
+  where the user's intuition can guide them through the problem, but provide concrete or routines to help
+  them produce their own implementation"
+
 ## 2026-11-28 — The composer's buttons don't work; a step wizard, not a list in a drawer; drawers everywhere
 "So none of the composer buttons work, and I didn't anticipate it being a drop down, a list. I actually
 thought like a step wizard of sorts. And it's in a nav drawer, and I don't think that's appropriate. In
