@@ -18,6 +18,37 @@ Led to: <P-## / brief B-## / nothing yet>
 
 ---
 
+## 2026-11-30 — Land every slice on Mindstream's master; survey the runner and the focus timer
+Answers in chat during the Mindstream port: "Merge to master" for slices 1, 2 and 3; test helpers "Keep
+it"; import "Replace for now"; the per-focus timer "Leave it out"; "go ahead with slice 4", "go ahead with
+slice 5 after this". Then: "land all slices into main. then do a survey to see where the new tool fits
+alongside the focus timer, since both are structurally analagous." Asked, chose: the survey covers both
+outside research (focus-timer apps vs routine runners) and the inside question (Focus and routines as one
+tool or two); "land into main" means Mindstream's master, each slice as soon as it is verified, no stops.
+Led to: slices 4 and 5 landing on master; the timer/runner survey.
+
+Survey answers (2026-11-30): "One engine, two views" (Focus is where the work is done; Routines is where
+methods are kept, edited and started; the run view keeps the name Focus); time: "Record quietly, off by
+default" (each sitting on a run recorded when taken up and put down; no countdown, alarm or streak;
+restores minutes in replies to ThinkPad; may offer "break this down next time?" when a step ran long);
+time-boxing: "Yes, in the template" (time limits are words chosen per routine; never enforced).
+
+Survey answers: "One engine, two views" (Focus is where the work is done; Routines is where methods are
+kept, edited and started; the run view keeps the name Focus); time: "Record quietly, off by default" (each
+sitting on a run recorded; no countdown, alarm or streak); time-boxing: "Yes, in the template" (words chosen
+per routine; never enforced). Later: "go ahead with slice 6 after this"; "Slice 7. Slice 8 is being
+developed right now."
+
+## 2026-11-30 — Artifacts are words or a link for now; tools hand work to each other
+"Yes, attach the repo to this session, and a GAFS artifact doesn't have to be a ThinkPad, but there should
+be support to context switch between the tools and support delegation of tasks to the other tools.
+Eventually the app will be able to support multimedia content as a means of storing progress, but for now
+let's just keep the artifacts a written description or a link or to an somewhere else, effectively like a
+places value."
+Interpretation (ours): "GAFS" read as "a gap's". Also: "yes, Mindstream"; "go ahead" (with the port, in the
+assessment's order); landing "A branch, then master per slice"; process "Read its rules, build from the plan".
+Led to: the Mindstream port, slices 1–7 landed on its master (9a9522b … 9e188d0); slice 8 built elsewhere.
+
 ## 2026-11-30 — Mindstream absorbs this app: the engine and behaviour survive, not the UI
 "This seems like a good default, but now considering the context of where this app is developing, it might
 have to be rolled into the Mindstream app that I have as a tool, because fundamentally now they're almost
