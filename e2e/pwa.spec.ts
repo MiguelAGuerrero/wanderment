@@ -74,6 +74,8 @@ test('a new version shows a reload banner and never reloads by itself once the p
   expect(await page.evaluate(() => (window as unknown as { stillHere?: boolean }).stillHere)).toBe(true);
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Reload to update' }).click()]);
   expect(await page.evaluate(() => (window as unknown as { stillHere?: boolean }).stillHere)).toBeUndefined();
-  await expect(home(page).screen).toBeVisible();
+  // (P-118, rewritten: New is now its own page, `/go/new`, so the reload reopens it — was: home's screen.)
+  await expect(page.getByRole('heading', { name: 'New routine', level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/wanderment\/go\/new/);
   await expect(banner).toHaveCount(0);
 });
