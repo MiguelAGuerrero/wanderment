@@ -20,7 +20,7 @@ import { startOfLib } from '@/domain/composer';
 import { findLibrary, LibraryRow, libraryRows, librarySections } from '@/domain/library';
 import { allTags, findRows, myRoutines, RoutineRow, routineSections } from '@/domain/routines';
 import { callersOf, routineNamed } from '@/domain/run';
-import { leftOff } from '@/domain/runView';
+import { leftOff, sinceWords } from '@/domain/runView';
 import { tagKey } from '@/domain/tags';
 import { useStore } from '@/store/useStore';
 
@@ -35,11 +35,30 @@ import { Btn, Confirm, Field, focusOn, focusSoon, GoScreen, H1, Menu, MenuItem, 
 /** A row's second line: its tags, what it gives, what it asks. */
 const WEB = Platform.OS === 'web';
 
-export function rowLine(r: Pick<RoutineRow, 'tags' | 'gives' | 'asks' | 'going'>): string {
+type Execution = RoutineRow['executions'][number];
+
+/** What an execution is called in the menu: its label, else when it was started. */
+const executionName = (e: Execution) => {
+  const since = sinceWords(e.startedAt);
+  return e.label || (since ? `started ${since}` : 'started');
+};
+
+/** A row's run going, in words: the one in view; with two or more, how many and their labels (Req 3.5). */
+function goingWords(r: Pick<RoutineRow, 'going'> & { executions?: Execution[] }): string {
+  const es = r.executions ?? [];
+  if (es.length < 2) return r.going ?? '';
+  const labels = es.map((e) => e.label).filter(Boolean);
+  return `${es.length} runs going${labels.length ? `: ${labels.join(', ')}` : ''}`;
+}
+
+export function rowLine(r: Pick<RoutineRow, 'tags' | 'gives' | 'asks' | 'going'> & { executions?: Execution[] }): string {
   const names = (ns: string[]) => ns.map((n) => `{${n}}`).join(', ');
   // (P-97 audit F5: its run going first, in words — never ❚❚, which is the runner's Pause alone.)
-  return [r.going ?? '', tagWords(r.tags), r.gives.length ? `gives ${names(r.gives)}` : '', r.asks.length ? `asks ${names(r.asks)}` : ''].filter(Boolean).join(' · ');
+  return [goingWords(r), tagWords(r.tags), r.gives.length ? `gives ${names(r.gives)}` : '', r.asks.length ? `asks ${names(r.asks)}` : ''].filter(Boolean).join(' · ');
 }
+
+/** The Remove the engine refused: how many open runs of the routine remain. */
+const stillGoing = (n: number) => `${n === 1 ? '1 run of it is' : `${n} runs of it are`} still open.`;
 
 export function MyRoutines() {
   const data = useStore((s) => s.data);
@@ -77,11 +96,15 @@ export function MyRoutines() {
   // One thing runs at a time: while another run is running, Start and Resume here are unavailable.
   const now = leftOff(data);
   const runningId = now.kind === 'runner' ? now.runId : undefined;
-  const busy = (r: RoutineRow) => !!runningId && r.runId !== runningId;
+  /** Resume of a run that is not the running one; Start new while a run of another routine runs (its own running run answers a second press). */
+  const busyResume = (e: Execution) => !!runningId && e.runId !== runningId;
+  const busyStart = (r: RoutineRow) => !!runningId && !r.executions.some((e) => e.runId === runningId);
 
   const [menu, setMenu] = useState<RoutineRow | null>(null);
   const [tagging, setTagging] = useState<RoutineRow | null>(null);
   const [removing, setRemoving] = useState<RoutineRow | null>(null);
+  /** A Remove the engine refused (`has-run`): how many open runs of the routine remain (Req 7.5). */
+  const [blocked, setBlocked] = useState<number | null>(null);
   /** P-98: Copy… open on this routine. */
   const [copying, setCopying] = useState<RoutineRow | null>(null);
   const [mores] = useState<Record<string, unknown>>(() => ({}));
@@ -97,16 +120,23 @@ export function MyRoutines() {
     focusSoon(next && bodies[next] ? { current: bodies[next] } : findRef.current ? findRef : title);
   }, [removing, bodies]);
 
-  /** Its Plan: its run's (the run is put in Plan first, as from a tile), or — with no run — the routine's own. */
+  /** Its Plan: with exactly one run, that run's (put in Plan first, as from a tile); else — none, or several, none chosen — the routine's own. */
   const toPlan = (r: RoutineRow) => {
-    if (r.runId && !act().planRun(r.runId).ok) return;
-    router.push(r.runId ? `/go/run/${r.runId}/plan?from=routines` : `/go/routine/${r.routineId}?from=routines`);
+    const only = r.executions.length === 1 ? r.executions[0].runId : undefined;
+    if (only && !act().planRun(only).ok) return;
+    router.push(only ? `/go/run/${only}/plan?from=routines` : `/go/routine/${r.routineId}?from=routines`);
   };
-  /** Start (a routine with a run going: that run is resumed). Nothing to start or resume at: its Plan. */
+  /** Start: always a new run, beside any it has open. Nothing to start at: its Plan. */
   const start = (r: RoutineRow) => {
     const did = act().startRoutine(r.routineId);
     if (did.ok && did.runId) return router.push(`/go/run/${did.runId}`);
     if (!did.ok && (did.reason === 'empty' || did.reason === 'asking')) toPlan(r);
+  };
+  /** Resume this one execution; resting at an edge it cannot resume at, its Plan. */
+  const resume = (e: Execution) => {
+    const did = act().resumeRun(e.runId);
+    if (did.ok) return router.push(`/go/run/${e.runId}`);
+    if (did.reason === 'asking' && act().planRun(e.runId).ok) router.push(`/go/run/${e.runId}/plan?from=routines`);
   };
 
   const can = useRunUndo();
@@ -176,26 +206,46 @@ export function MyRoutines() {
     // P-103 (5): the one confirm — it reaches beyond this screen (every routine using it).
     <Confirm
       title={`Remove “${removing.name}”?`}
-      body={removeBody(callersOf(data, removing.routineId).map((c) => c.words))}
+      body={blocked !== null ? stillGoing(blocked) : removeBody(callersOf(data, removing.routineId).map((c) => c.words))}
       action="Remove"
       testID="go-remove-routine-confirm"
-      onCancel={() => setRemoving(null)}
+      onCancel={() => {
+        setRemoving(null);
+        setBlocked(null);
+      }}
       onAct={() => {
         // The next row (or, the last, the one before) takes the focus; with none left, Find or the heading.
         const i = shown.findIndex((r) => r.routineId === removing.routineId);
         const next = shown[i + 1] ?? shown[i - 1];
         const did = act().editRoutine(removing.routineId, { kind: 'removeRoutine' });
+        // Refused while runs are open (Req 7.4): say how many remain, and leave everything as it was.
+        if (!did.ok && did.reason === 'has-run') return setBlocked(did.openCount ?? removing.executions.length);
         focusNext.current = did.ok && next ? next.routineId : '';
         setRemoving(null);
+        setBlocked(null);
       }}
     />
   ) : menu ? (
     <Menu anchor={() => mores[menu.routineId]} label={menu.name} onClose={() => setMenu(null)} testID="go-routine-menu" fallback={title}>
+      {/* Req 6.2: one Resume for each open run (named by its label, else when it was started), then Start new. */}
+      {menu.executions.map((e) => (
+        <MenuItem
+          key={e.runId}
+          label={`Resume · ${executionName(e)}`}
+          spoken={`Resume ${menu.name}, ${executionName(e)}`}
+          disabled={busyResume(e)}
+          testID="go-routine-resume"
+          onPress={() => {
+            setMenu(null);
+            resume(e);
+          }}
+        />
+      ))}
       {!menu.empty && (
         <MenuItem
-          label={menu.runId ? 'Resume' : 'Start'}
-          spoken={`${menu.runId ? 'Resume' : 'Start'} ${menu.name}`}
-          disabled={busy(menu)}
+          label={menu.executions.length ? 'Start new' : 'Start'}
+          spoken={`${menu.executions.length ? 'Start new' : 'Start'} ${menu.name}`}
+          disabled={busyStart(menu)}
           testID="go-routine-start"
           onPress={() => {
             setMenu(null);
@@ -246,22 +296,19 @@ export function MyRoutines() {
           setMenu(null);
         }}
       />
-      {/* (Removing a routine with a run going is refused by the engine: end the run first, from home.) */}
-      {!menu.runId && (
-        <>
-          <MenuSep />
-          <MenuItem
-            label="Remove"
-            spoken={`Remove ${menu.name}`}
-            danger
-            testID="go-routine-remove"
-            onPress={() => {
-              setRemoving(menu);
-              setMenu(null);
-            }}
-          />
-        </>
-      )}
+      {/* (Removing a routine with runs open is refused by the engine, and the confirm then says how many remain.) */}
+      <MenuSep />
+      <MenuItem
+        label="Remove"
+        spoken={`Remove ${menu.name}`}
+        danger
+        testID="go-routine-remove"
+        onPress={() => {
+          setBlocked(null);
+          setRemoving(menu);
+          setMenu(null);
+        }}
+      />
     </Menu>
   ) : null;
 
@@ -388,7 +435,7 @@ export function MyRoutines() {
 function Row({ row, onPlan, onMore, moreRef, bodyRef }: { row: RoutineRow; onPlan: () => void; onMore: () => void; moreRef: (el: ViewRef | null) => void; bodyRef: (el: ViewRef | null) => void }) {
   const line = rowLine(row);
   return (
-    <View style={styles.row} testID="go-routine-row" {...{ dataSet: { routine: row.routineId, going: row.runId ? 'true' : 'false' } }}>
+    <View style={styles.row} testID="go-routine-row" {...{ dataSet: { routine: row.routineId, going: row.executions.length ? 'true' : 'false' } }}>
       <Pressable
         ref={bodyRef}
         onPress={onPlan}

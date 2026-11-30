@@ -34,20 +34,20 @@ import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { tileLine } from '@/domain/goText';
+import { namedWith, tileLine } from '@/domain/goText';
 import { placesShown } from '@/domain/places';
 import { myRoutines } from '@/domain/routines';
-import { homeQueue, leftOff, opensAt, partsText, partsTree, Tile } from '@/domain/runView';
+import { homeQueue, leftOff, opensAt, partsText, partsTree, Tile, whenWords } from '@/domain/runView';
 import { useStore } from '@/store/useStore';
 
 import { Grip } from './Grip';
 import { Mark } from './marks';
 import { Notice, useRunUndo } from './Notice';
+import { PartsList } from './Parts';
+import { PlacesSheet } from './Places';
 import { decideWhere, wentHome, whereDecided } from './session';
 import { G, hueOf, SP, TARGET } from './tokens';
 import { Btn, Confirm, Field, focusOn, focusSoon, GoScreen, hard, HiddenH1, InputRef, Menu, MenuItem, MenuSep, Sheet, T, TextRef, useKeys, ViewRef } from './ui';
-import { PartsList } from './Parts';
-import { PlacesSheet } from './Places';
 import { KeptSheet, Parts } from './Values';
 
 export function GoHome() {
@@ -90,6 +90,18 @@ export function GoHome() {
   const busy = (t: Tile) => running && !t.task && t.runId !== runningId && (t.action === 'resume' || t.action === 'start');
   /** P-117: a row's own key (a run's row: its routine; a part's: run/part). */
   const keyOf = (t: Tile) => t.row ?? t.routineId;
+  /** Routine executions (Req 3.5): the routines with two or more runs open: their rows say which run each is (label, step, when started). */
+  const several = new Set<string>();
+  const seen = new Set<string>();
+  for (const t of tiles) {
+    if (!t.runId || t.task || t.queuedPart !== undefined) continue;
+    if (seen.has(t.routineId)) several.add(t.routineId);
+    seen.add(t.routineId);
+  }
+  /** How a row is named in spoken words: its routine, then its label when it has one (Req 3.7). */
+  const who = (t: Tile) => namedWith(t.name, t.label);
+  /** Routine executions (Req 3.1): a run's ··· Label sheet. */
+  const [labelling, setLabelling] = useState<Tile | null>(null);
 
   /** A routine's Plan: its run's (the run is put in Plan first: one write), or — with no run — the routine's own. */
   const toPlan = (routineId: string, runId?: string) => {
@@ -190,7 +202,7 @@ export function GoHome() {
     else focusOn(title);
   };
   useKeys(
-    focused && !tileMenu && !restarting && !ending && !placesOf && !keptOf && !partsOf && !rewording,
+    focused && !tileMenu && !restarting && !ending && !placesOf && !keptOf && !partsOf && !rewording && !labelling,
     {
       'mod+z': () => {
         if (!can) return;
@@ -249,7 +261,7 @@ export function GoHome() {
         ) : ending?.runId ? (
           // P-103 (6): ending a paused run — the existing end verb for the whole run; final, like every finish.
           <Confirm
-            title={`End this run of ${ending.name}?`}
+            title={`End this run of ${who(ending)}?`}
             body="It ends where it is, with its pause note kept; the routine stays to start again."
             action="End this run"
             testID="go-end-confirm"
@@ -262,9 +274,11 @@ export function GoHome() {
           />
         ) : rewording?.runId ? (
           <TaskWords tile={rewording} onClose={() => setRewording(null)} fallback={title} />
+        ) : labelling?.runId ? (
+          <RunLabel tile={labelling} onClose={() => setLabelling(null)} fallback={title} />
         ) : tileMenu ? (
           // P-102 audit F5 (was: a bottom sheet): the same small menu as Plan's, anchored to the tile's ···.
-          <Menu anchor={() => mores[keyOf(tileMenu)]} label={tileMenu.queuedPart ? `${tileMenu.part} in ${tileMenu.name}` : tileMenu.name} onClose={() => setTileMenu(null)} testID="go-tile-menu" fallback={title}>
+          <Menu anchor={() => mores[keyOf(tileMenu)]} label={tileMenu.queuedPart ? `${tileMenu.part} in ${tileMenu.name}` : who(tileMenu)} onClose={() => setTileMenu(null)} testID="go-tile-menu" fallback={title}>
             {/* P-100: its moves in the queue — the way to reorder without a drag. Only those it can make. */}
             {menuAt > 0 && <MenuItem label="Move up" spoken={`Move up: ${tileMenu.name}`} testID="go-tile-up" onPress={() => { move(tileMenu, -1); setTileMenu(null); }} />}
             {menuAt >= 0 && menuAt < tiles.length - 1 && <MenuItem label="Move down" spoken={`Move down: ${tileMenu.name}`} testID="go-tile-down" onPress={() => { move(tileMenu, 1); setTileMenu(null); }} />}
@@ -291,6 +305,13 @@ export function GoHome() {
                     focusOn(title);
                   }}
                 />
+              </>
+            )}
+            {/* Routine executions (Req 3.1): the run's label, to tell it from other runs of its routine. */}
+            {!tileMenu.task && tileMenu.queuedPart === undefined && !!tileMenu.runId && (
+              <>
+                {tiles.length > 1 && <MenuSep />}
+                <MenuItem label={tileMenu.label ? 'Change label' : 'Add label'} spoken={`${tileMenu.label ? 'Change label' : 'Add label'}: ${who(tileMenu)}`} testID="go-tile-label" onPress={() => { setLabelling(tileMenu); setTileMenu(null); }} />
               </>
             )}
             {/* P-99: a run inside an In any order block — where every part stands (a tap takes one up). */}
@@ -389,6 +410,7 @@ export function GoHome() {
                 }}>
                 <TileBox
                   tile={t}
+                  several={several.has(t.routineId) && !t.task && t.queuedPart === undefined && !!t.runId}
                   first={i === 0}
                   dragging={drag?.runId === keyOf(t)}
                   grip={
@@ -500,6 +522,8 @@ export function shortPath(path: string[] | undefined): string {
 
 interface TileProps {
   tile: Tile;
+  /** Routine executions (Req 3.5): its routine has two or more runs open, so the row says which run it is. */
+  several?: boolean;
   /** P-100: the top row of the queue (what the filled Resume resumes). */
   first: boolean;
   /** P-100: its grip (none when there is nothing to reorder, or too narrow). */
@@ -531,12 +555,15 @@ const RING_INK = WEB ? ({ outlineStyle: 'solid', outlineWidth: 2, outlineColor: 
  * (at the edge: "Plan <name>") — with Plan beside it; the run touched last says "Last ran" (P-110). A routine with
  * nothing going has Start (outlined, never filled) and Plan.
  */
-function TileBox({ tile, first, grip, dragging, onPress, onPlan, unavailable, onMore, moreRef, onPlaces, onKept }: TileProps) {
+function TileBox({ tile, several, first, grip, dragging, onPress, onPlan, unavailable, onMore, moreRef, onPlaces, onKept }: TileProps) {
   const hue = hueOf(tile.hue);
   const l = tileLine(tile);
   // (P-117: a task's line would only say its words again.)
   const line = tile.task ? '' : l.line;
   const where = tile.task ? '' : shortPath(tile.path);
+  /** Req 3.5: with several runs of its routine open, when this one was started. */
+  const started = several && tile.startedAt ? whenWords(tile.startedAt) : '';
+  const startedLine = started ? `Started ${started}` : '';
   const color = G.ink;
   const going = tile.state !== 'idle';
   const body = (
@@ -558,6 +585,11 @@ function TileBox({ tile, first, grip, dragging, onPress, onPlan, unavailable, on
           </T>
         )}
       </View>
+      {!!tile.label && !tile.task && (
+        <T ink bold style={styles.tileName} testID="go-tile-label-text">
+          {tile.label}
+        </T>
+      )}
       {(!!line || (!tile.task && !!l.mark)) && (
         <View style={styles.tileLine}>
           {/* P-103 (10): ⧗ for waiting; a paused tile has no mark (❚❚ is the runner's Pause alone) — its Resume says it. */}
@@ -574,6 +606,11 @@ function TileBox({ tile, first, grip, dragging, onPress, onPlan, unavailable, on
           {where}
         </T>
       )}
+      {!!startedLine && (
+        <T ink style={styles.tileName} testID="go-tile-started">
+          {startedLine}
+        </T>
+      )}
       {!!l.reason && (
         <T ink bold testID="go-tile-reason">
           {l.reason}
@@ -583,9 +620,9 @@ function TileBox({ tile, first, grip, dragging, onPress, onPlan, unavailable, on
   );
   // What its body's button says: the action and the name, then what the body shows.
   // (P-117: "Next" as "Last ran" is — in its button's name, after what the row shows; the group's name is what it is.)
-  const said = [l.spoken, tile.current && going ? 'Last ran' : '', line, where, l.reason, tile.next ? 'Next' : ''].filter(Boolean).join(', ');
+  const said = [l.spoken, tile.current && going ? 'Last ran' : '', line, where, startedLine, l.reason, tile.next ? 'Next' : ''].filter(Boolean).join(', ');
   // P-117: a task says it is one; a part's row, which part.
-  const says = tile.task ? `${tile.name}, a task` : [l.says, where].filter(Boolean).join(', ');
+  const says = tile.task ? `${tile.name}, a task` : [l.says, where, startedLine].filter(Boolean).join(', ');
   return (
     <View
       style={[styles.tile, { backgroundColor: hue.c }, hard(6, hue.d), dragging && styles.tileDragging]}
@@ -620,7 +657,7 @@ function TileBox({ tile, first, grip, dragging, onPress, onPlan, unavailable, on
         {/* P-117: a task's Done (with Undo) — no Resume, no Plan: it belongs to no routine. */}
         {tile.task && <Btn ink kind="outline" mark="check" label="Done" spoken={`Done ${tile.name}`} onPress={onPress} style={styles.tileBtn} testID="go-task-done" />}
         {!tile.task && going && tile.action === 'resume' && <Btn ink kind="outline" disabled={unavailable} label="Resume" spoken={tile.queuedPart ? `Resume ${tile.part} in ${tile.name}` : l.spoken} onPress={onPress} style={styles.tileBtn} testID="go-tile-resume" />}
-        {!tile.task && tile.action !== 'plan' && <Btn ink kind="outline" label="Plan" spoken={`Plan ${tile.name}`} onPress={onPlan} style={going || tile.empty ? styles.tileBtn : styles.tilePlanBtn} />}
+        {!tile.task && tile.action !== 'plan' && <Btn ink kind="outline" label="Plan" spoken={`Plan ${namedWith(tile.name, tile.label)}`} onPress={onPlan} style={going || tile.empty ? styles.tileBtn : styles.tilePlanBtn} />}
         {/* P-109 (B-18; the UI audit: beside the name it broke the name in a half tile): one door, after Plan and before ···,
             only when the routine has places — a mark-only button about this routine alone. */}
         {onPlaces && <Btn ink kind="plain" mark="places" spoken={`Places for ${tile.name}`} onPress={onPlaces} testID="go-tile-places" />}
@@ -628,9 +665,27 @@ function TileBox({ tile, first, grip, dragging, onPress, onPlan, unavailable, on
         {!tile.task && tile.kept?.map((k) => (
           <Btn key={k.seq} ink kind="plain" mark="add" label={k.list} spoken={`Add to ${k.list} in ${tile.name}`} onPress={() => onKept?.(k)} testID="go-tile-kept-add" dataSet={{ list: k.list }} />
         ))}
-        {onMore && <Btn ref={moreRef} ink kind="plain" mark="more" spoken={`More for ${tile.queuedPart ? `${tile.part} in ${tile.name}` : tile.name}`} onPress={onMore} testID="go-tile-more" />}
+        {onMore && <Btn ref={moreRef} ink kind="plain" mark="more" spoken={`More for ${tile.queuedPart ? `${tile.part} in ${tile.name}` : namedWith(tile.name, tile.label)}`} onPress={onMore} testID="go-tile-more" />}
       </View>
     </View>
+  );
+}
+
+/** Routine executions (Req 3.1 to 3.4): a run's ··· Label. Its words in a field; Keep sets them (empty clears), with an Undo. */
+function RunLabel({ tile, onClose, fallback }: { tile: Tile; onClose: () => void; fallback: { current: unknown } }) {
+  const [words, setWords] = useState(tile.label ?? '');
+  const field = useRef<InputRef>(null);
+  useEffect(() => focusSoon(field), []);
+  const keep = () => {
+    if (words.trim() !== (tile.label ?? '') && tile.runId && !useStore.getState().setRunLabel(tile.runId, words).ok) return;
+    onClose();
+  };
+  return (
+    <Sheet title={`Label for ${tile.name}`} onClose={onClose} testID="go-label-sheet" fallback={fallback}>
+      <Field ref={field} value={words} onChangeText={setWords} maxLength={60} accessibilityLabel="The run’s label" placeholder="What tells this run apart" onSubmitEditing={keep} testID="go-label-words" />
+      <Btn kind="filled" label="Keep" onPress={keep} testID="go-label-keep" />
+      <Btn label="Close" onPress={onClose} testID="go-label-close" />
+    </Sheet>
   );
 }
 

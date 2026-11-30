@@ -292,3 +292,19 @@ nothing by loading, and read as P-117 reads it.
 | `p117-old-build.json` | that build's `homeQueue`, `tileLine`, `myRoutines` and `runnerView` | what it SHOWED: each task a row "at <words>" with Resume (never on My routines), the pushed run a row at the end, the order after its move, its runner on Buy milk (one step, Next is Done) and home after that Done |
 
 `freeze-p117.ts.txt` is the script that wrote them.
+
+## B-20 (frozen 2026-11-29, before the execution record)
+Written the same way by the build before the execution record (`2b02b9f`, routine executions), through its own store
+actions and its Import (for what only an import could make there). That build's ended run kept only its place and the
+values standing at the end. B-20 slice 1 adds no collection and no migration: `run.record` is one more field of the run's
+body (`v: 1`; `values`, `notes`, `routines`, `cut`), `DATA_VERSION` stays 2. This data must load exactly, write nothing by
+loading, read a run with no record as that build read it, and keep a record of a later shape bit for bit.
+| File | Written by | Holds |
+|---|---|---|
+| `b20-schema4.sqlite` | that build, ordinary saves (and one Import), over `p117-schema4.sqlite` | everything in `p117-schema4.sqlite`, plus "Pack" and "Ship" (which calls Pack), "Water the plants" and "Tidy the desk" as already stored; an ended run of Ship with a value given in each routine; an ended run of Tidy the desk by "End this run" with its pause note; an open run of Water the plants with a value and a note; by Import, a run ended with a `record` of a later version (`v: 2`) and an open run with a `record` of a later shape (`v: 1`, `values` not a list) |
+| `b20-journal.json` | the same build, writes never committing | the journal holding all of that as pending changes |
+| `b20-fallback.json` | the same build, where SQLite can't run | the `wanderment` blob with all of that |
+| `b20-backup.json` | the same build's `toBackup` | a format-2 backup of all of that |
+| `b20-expected.json` | that build's store | what those four must read as |
+| `b20-old-build.json` | that build's `readRun` | what it READ for the three ended runs (the proof of what a run with no record reads as) |
+`freeze-b20.ts.txt` is the script that wrote them.

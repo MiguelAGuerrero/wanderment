@@ -158,7 +158,8 @@ test('J36-a, J36-b, J36-c (P-102): a wait stored in a routine shows in Plan amon
   await closeMenu(page, 'go-plan-menu');
   // The wait's menu: Make it a step is its only change of kind.
   await p.more('a reply from Acme').click();
-  await expect(menuItems(await arrived(page, 'go-plan-menu'))).toHaveText(['Edit', 'Add a step after', 'Make it a step', 'Remove']);
+  // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+  await expect(menuItems(await arrived(page, 'go-plan-menu'))).toHaveText(['Edit', 'Add a step after', 'Make it a step', 'Choose steps', 'Make it a smaller step', 'Duplicate', 'Remove']);
   await closeMenu(page, 'go-plan-menu');
   // Move (P-102: Alt+↓ — was its menu's Move up), reword, remove.
   await planMove(page, 'a reply from Acme', 'down');

@@ -172,10 +172,14 @@ describe('the stored order, read', () => {
     expect(moved.runs[ids.D].queue).toBe('first');
   });
 
-  it('two open runs of one routine (only an import makes them): one row, the one touched last', () => {
+  it('two open runs of one routine: each is its own row, in the stored queue order', () => {
     const { d, ids } = four();
     const twin = { ...d.runs[ids.A], id: 'twin', touchedAt: '2020-01-01T00:00:00.000Z' };
     const both = { ...d, runs: { ...d.runs, twin } };
-    expect(queueRuns(both).map((r) => r.id)).toEqual([ids.A, ids.B, ids.C, ids.D]);
+    // Same start time, so the tie goes to the id.
+    expect(queueRuns(both).map((r) => r.id)).toEqual(['twin', ids.A, ids.B, ids.C, ids.D]);
+    // A stored order puts the copy where it was put.
+    const placed = { ...both, runs: { ...both.runs, twin: { ...twin, queue: Date.UTC(2030, 0, 1) } } };
+    expect(queueRuns(placed).map((r) => r.id)).toEqual([ids.A, ids.B, ids.C, ids.D, 'twin']);
   });
 });

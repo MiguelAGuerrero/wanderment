@@ -48,33 +48,33 @@ import { router, useIsFocused, useNavigation } from 'expo-router';
 import { ComponentRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { callersOf, routineNamed, RoutineEdit } from '@/domain/run';
-import { draftData, draftOf, hasChanges, readDraft as draftRead } from '@/domain/draft';
 import { atPick, rankRoutines, routineInWords, wordsKept } from '@/domain/atPick';
-import { LibraryRow, libraryMatches, libraryToAdd } from '@/domain/library';
-import { myRoutines } from '@/domain/routines';
-import { insidesOf, namesOffered, PLAN_TOP, planAt, PlanDivider, PlanRow, planView, readersOf, routinesByAge, rowMoves, StepPart } from '@/domain/runView';
+import { draftData, draftOf, readDraft as draftRead, hasChanges } from '@/domain/draft';
+import { libraryMatches, LibraryRow, libraryToAdd } from '@/domain/library';
 import { placesShown, placesWritable } from '@/domain/places';
+import { myRoutines } from '@/domain/routines';
+import { callersOf, Grouping, RoutineEdit, routineNamed } from '@/domain/run';
+import { insidesOf, namesOffered, PLAN_TOP, planAt, PlanDivider, PlanRow, planView, readersOf, routinesByAge, rowMoves, StepPart } from '@/domain/runView';
 import { tagsOf, tagsWritable } from '@/domain/tags';
 import { isName, itemNameFor, MAX_NAME, nameKey, parseWords, suggestName, tidyName } from '@/domain/values';
 import { useStore } from '@/store/useStore';
 
 import { decorative } from '../a11y';
 import { BindSheet, CallLines, copyName, CopySheet, ForEachSheet, InputsSheet, removeBody, RoutinesSheet } from './Calls';
-import { librarySignature, LibrarySheet } from './Library';
+import { Grip } from './Grip';
+import { InsidesBtn } from './Insides';
+import { LibrarySheet, librarySignature } from './Library';
 import { Mark } from './marks';
 import { rowLine } from './MyRoutines';
 import { Notice, useRunUndo } from './Notice';
+import { PlacesLine, PlacesSheet } from './Places';
 import { Repeat } from './Repeat';
 import { goHome } from './Runner';
 import { readDraft, writeDraft } from './session';
-import { PlacesLine, PlacesSheet } from './Places';
 import { TagsSheet, tagWords } from './Tags';
 import { G, SP, TARGET } from './tokens';
 import { Btn, caretToEnd, Confirm, Field, focusOn, focusSoon, GoScreen, GrowField, H1, InputRef, Menu, MenuItem, MenuSep, Said, Sheet, T, TextRef, useKeys, useVisibleHeight, ViewRef } from './ui';
 import { Gives, KeptSheet, NameChip, ValueText } from './Values';
-import { InsidesBtn } from './Insides';
-import { Grip } from './Grip';
 
 const WEB = Platform.OS === 'web';
 /** The focus ring: its own colour, with a gap (never the white of HERE). */
@@ -136,7 +136,7 @@ export const LOCKED_DRAFT = 'Unsaved changes from a newer version of the app are
 /** P-115: read-only Plan's Places sheet opens them; they change in Edit. */
 export const PLACES_IN_EDIT = 'Change these in Edit';
 
-type Open = { conflict: string[] } | { row: string } | { reorder: string } | { divider: string } | { routine: true } | { gives: string } | { removing: string } | { restart: true } | { removeRoutine: true } | { tags: true } | { addRoutine: true } | { addEach: true } | { kept: string } | { bind: string; input: string } | { inputs: string } | { copy: true } | { places: true; at?: string } | { callQueue: string };
+type Open = { conflict: string[] } | { row: string } | { reorder: string } | { divider: string } | { routine: true } | { gives: string } | { removing: string } | { restart: true } | { removeRoutine: true } | { tags: true } | { addRoutine: true } | { addEach: true } | { kept: string } | { bind: string; input: string } | { inputs: string } | { copy: true } | { places: true; at?: string } | { callQueue: string } | { group: true } | { groupStep: true } | { groupEach: true } | { moveMenu: true };
 
 export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId?: string; routineId?: string; inSeq?: string; fromRun?: boolean; fromList?: boolean; at?: string }) {
   const saved = useStore((s) => s.data);
@@ -263,7 +263,19 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
   /** Routines opened or closed by hand (by row key); the rest follow `opened`. */
   const [folds, setFolds] = useState<Record<string, boolean>>({});
   /** A row being dragged by its grip (P-95): its key and how far the pointer has moved. */
-  const [drag, setDrag] = useState<{ key: string; dy: number; line?: number } | null>(null);
+  const [drag, setDrag] = useState<{ key: string; dy: number; line?: number; into?: string; out?: boolean } | null>(null);
+  /**
+   * P-118: Select — the keys of the rows chosen (all of one sequence), for the edits that take several steps at once: group,
+   * move, nest, copy, remove. null: not selecting. `selAnchor`: the row a Shift-press chooses a range from.
+   */
+  const [sel, setSel] = useState<string[] | null>(null);
+  const selAnchor = useRef<string | undefined>(undefined);
+  // Selecting ends with Edit, and with the view it was begun in.
+  const [selIn, setSelIn] = useState(`${editing}|${viewId}`);
+  if (selIn !== `${editing}|${viewId}`) {
+    setSelIn(`${editing}|${viewId}`);
+    setSel(null);
+  }
   /** Where each row's box is in the list, and where its step row and its divider are inside it (laid out). */
   const boxes = useRef<Record<string, { y: number; row?: Span; div?: Span }>>({});
   /** Each row's own box and divider (web: measured when a drag begins), and the siblings as they were then. */
@@ -368,7 +380,11 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
           setPicking(null);
           return;
         }
-        if (!live.current) return;
+        if (!live.current) {
+          // P-118: Esc puts the selection away.
+          if (sel) setSel(null);
+          return;
+        }
         const was = live.current;
         setTyping(null);
         setNameTaken(false);
@@ -478,11 +494,113 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
     }
     return spans;
   };
+  // ───────── P-118: Select, and the edits that take several steps to another level ─────────
+  /** The rows of this routine that share this row's place: its sequence and what it is under. */
+  const sibsOf = (row: PlanRow) => v.rows.filter((r) => r.seq === row.seq && parentOf(keyOf(r.path)) === parentOf(keyOf(row.path)));
+  const inOrder = (rows: PlanRow[]) => rows.slice().sort((a, b) => v.rows.indexOf(a) - v.rows.indexOf(b));
+  /** The block row this row is inside, when it is one of a step broken down, a for each or an In any order block (never a routine's own rows). */
+  const parentRow = (row: PlanRow): PlanRow | undefined => {
+    const p = rowAt(parentOf(keyOf(row.path)));
+    return p && p.kind === 'routine' && p.broken && p.ref === row.seq ? p : undefined;
+  };
+  /** A row steps can be put under: a block, or a plain step that gives no name (it becomes a step broken down). */
+  const holdsSteps = (row: PlanRow) => (row.kind === 'routine' ? !!row.broken : row.canBreakDown);
+  /** What an In any order block takes as a part: a step, or a step broken down. */
+  const partRow = (row: PlanRow) => (row.kind === 'routine' ? !!row.broken && !row.each && !row.any : row.kind === 'step' && !row.slot);
+  const selRows = inOrder((sel ?? []).map(rowAt).filter((r): r is PlanRow => !!r));
+  const selecting = editing && sel !== null;
+  const isSel = (key: string) => selRows.some((r) => keyOf(r.path) === key);
+  /** What a drag or a key from this row moves: the selection when the row is in it, else the row. */
+  const movingOf = (row: PlanRow) => (selecting && selRows.length > 1 && isSel(keyOf(row.path)) ? selRows : [row]);
+  /**
+   * The step the first of these stands under — the nearest sibling above that is not itself one of them — when steps can
+   * be put under it.
+   */
+  const aboveOf = (rows: PlanRow[]): PlanRow | undefined => {
+    const ids = new Set(rows.map((r) => r.itemId));
+    const sibs = sibsOf(rows[0]);
+    let i = sibs.findIndex((r) => r.itemId === rows[0].itemId) - 1;
+    while (i >= 0 && ids.has(sibs[i].itemId)) i--;
+    return i >= 0 && holdsSteps(sibs[i]) ? sibs[i] : undefined;
+  };
+  /** A refused edit, said in words (the steps stay where they were). */
+  const refusedMove = (did: { ok: boolean; reason?: string }) => {
+    if (!did.ok) act().say(did.reason === 'cannot' ? 'That can’t go there' : 'Couldn’t move that');
+    return did.ok;
+  };
+  /** After an edit of the selection: still selecting, with nothing chosen (the rows are somewhere else now). */
+  const selectedNone = () => {
+    if (sel) setSel([]);
+  };
+  const nestUnder = (rows: PlanRow[], target: PlanRow) => {
+    const did = refusedMove(edit(rows[0].seq, { kind: 'nest', items: rows.map((r) => r.itemId), under: target.itemId }));
+    if (did) selectedNone();
+    return did;
+  };
+  /** Alt+→: made the last smaller step of the step above (a plain step becomes a step broken down). */
+  const indentRows = (rows: PlanRow[]) => {
+    const target = aboveOf(rows);
+    return !!target && nestUnder(rows, target);
+  };
+  /** Alt+←: taken out of the block, to stand right after it. */
+  const outdentRows = (rows: PlanRow[]) => {
+    const p = parentRow(rows[0]);
+    if (!p) return false;
+    const did = refusedMove(edit(rows[0].seq, { kind: 'moveTo', items: rows.map((r) => r.itemId), into: p.seq, after: p.itemId }));
+    if (did) selectedNone();
+    return did;
+  };
+  /** Up or down one place among the siblings (the others keep their order), or to the first or the last place. */
+  const moveRows = (rows: PlanRow[], how: 'up' | 'down' | 'top' | 'end') => {
+    const ids = new Set(rows.map((r) => r.itemId));
+    const sibs = sibsOf(rows[0]);
+    const rest = sibs.filter((r) => !ids.has(r.itemId));
+    const at = rows.map((r) => sibs.findIndex((s) => s.itemId === r.itemId));
+    const before = (n: number) => sibs.slice(0, n).filter((r) => !ids.has(r.itemId)).length;
+    let after: string | null | undefined;
+    if (how === 'top') after = null;
+    else if (how === 'up') {
+      const p = before(Math.min(...at));
+      if (!p) return false;
+      after = p >= 2 ? rest[p - 2].itemId : null;
+    } else if (how === 'down') {
+      const q = before(Math.max(...at));
+      if (q >= rest.length) return false;
+      after = rest[q].itemId;
+    }
+    return refusedMove(edit(rows[0].seq, { kind: 'moveTo', items: rows.map((r) => r.itemId), ...(after !== undefined && { after }) }));
+  };
+  /** A row chosen or let go (Shift: every row from the last one chosen to this one). */
+  const toggleRow = (row: PlanRow, range = false) => {
+    const key = keyOf(row.path);
+    const cur = selRows.filter((r) => r.seq === row.seq).map((r) => keyOf(r.path));
+    const anchor = selAnchor.current ? rowAt(selAnchor.current) : undefined;
+    if (range && anchor && anchor.seq === row.seq && parentOf(keyOf(anchor.path)) === parentOf(key)) {
+      const s = sibsOf(row);
+      const a = s.findIndex((r) => r.itemId === anchor.itemId);
+      const b = s.findIndex((r) => r.itemId === row.itemId);
+      const keys = s.slice(Math.min(a, b), Math.max(a, b) + 1).map((r) => keyOf(r.path));
+      return setSel([...new Set([...cur, ...keys])]);
+    }
+    selAnchor.current = key;
+    setSel(cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]);
+  };
+  const startSelect = (row?: PlanRow) => {
+    if (live.current) keep(false);
+    close();
+    selAnchor.current = row && keyOf(row.path);
+    setSel(row ? [keyOf(row.path)] : []);
+  };
+  /** Every step of this view (its own sequence), or none. */
+  const everyRow = v.rows.filter((r) => r.seq === (sub?.ref ?? v.routineId) && parentOf(keyOf(r.path)) === view.key);
+
   /**
    * A drag let go at `dy` (P-95): how many rows it crossed among its siblings, the divider counting
    * as one (negative: up), and where the line showing that goes — by where they were when it began.
+   * P-118: and `dx`: far to the right, it is made a smaller step of the row above where it would be (`into`); far to the
+   * left, it is taken out of the block it is in (`out`).
    */
-  const dropOf = (key: string, dy: number): { by: number; line?: number } | undefined => {
+  const dropOf = (key: string, dy: number, dx = 0): { by: number; line?: number; into?: PlanRow; out?: PlanRow } | undefined => {
     const spans = (dragFrom.current?.key === key ? dragFrom.current.spans : undefined) ?? spansOf(key);
     if (!spans) return undefined;
     const c = spans.findIndex((x) => x.key === key);
@@ -494,13 +612,47 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
     while (c - up - 1 >= 0 && mid(spans[c - up - 1]) > at) up++;
     while (c + down + 1 < spans.length && mid(spans[c + down + 1]) < at) down++;
     const by = down - up;
+    const row = rowAt(key);
+    const moving = row ? movingOf(row) : [];
+    const rest = spans.filter((_, i) => i !== c);
+    if (row && dx > SIDEWAYS_PX) {
+      // The row just above where it would stand (not one of those moving, nor a divider).
+      let j = Math.min(Math.max(c + by, 0), rest.length) - 1;
+      while (j >= 0 && (!rest[j].key || moving.some((m) => keyOf(m.path) === rest[j].key))) j--;
+      const target = j >= 0 ? rowAt(rest[j].key!) : undefined;
+      if (target && holdsSteps(target)) return { by, into: target };
+    }
+    if (row && dx < -SIDEWAYS_PX) {
+      const out = parentRow(row);
+      if (out) return { by, out };
+    }
     return { by, ...(up ? { line: spans[c - up].y - SP.s1 } : down ? { line: spans[c + down].y + spans[c + down].h + SP.s1 } : {}) };
   };
-  const drop = (row: PlanRow, dy: number | undefined) => {
-    const d = dy === undefined ? undefined : dropOf(keyOf(row.path), dy);
+  const drop = (row: PlanRow, dy: number | undefined, dx = 0) => {
+    const key = keyOf(row.path);
+    const d = dy === undefined ? undefined : dropOf(key, dy, dx);
+    const spans = dragFrom.current?.key === key ? dragFrom.current.spans : undefined;
     dragFrom.current = undefined;
     setDrag(null);
-    if (d?.by) edit(row.seq, { kind: 'move', item: row.itemId, by: d.by });
+    if (!d) return;
+    const moving = movingOf(row);
+    if (d.into) return void nestUnder(moving, d.into);
+    if (d.out) return void outdentRows(moving);
+    if (moving.length === 1) {
+      if (d.by) edit(row.seq, { kind: 'move', item: row.itemId, by: d.by });
+      return;
+    }
+    // Several: put after the row just above where the dragged one lands, among those that stay (a divider is not a row).
+    const at = spans?.find((s) => s.key === key);
+    if (!spans || !at || dy === undefined) return;
+    const mid = (x: Span) => x.y + x.h / 2;
+    const keep_ = spans.filter((s) => !s.key || !moving.some((m) => keyOf(m.path) === s.key));
+    const k = keep_.filter((s) => mid(s) < mid(at) + dy).length;
+    let j = k - 1;
+    while (j >= 0 && !keep_[j].key) j--;
+    const after = j >= 0 ? rowAt(keep_[j].key!)?.itemId : null;
+    if (after === undefined) return;
+    refusedMove(edit(row.seq, { kind: 'moveTo', items: moving.map((m) => m.itemId), after }));
   };
 
   // Where the words typed after a row (or into it) go: beneath the last line of that row.
@@ -892,6 +1044,50 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
       )}
       {/* P-102 audit F1: too narrow for a grip — the moves are here (nothing by gesture alone). */}
       {narrow && <MoveItems row={menuRow} onMove={(by) => { close(); moveRow(menuRow, by); }} />}
+      {/* P-118: the ways to more than one step, and to another level without a drag (nothing by gesture alone). */}
+      <MenuItem label="Choose steps" spoken={`Choose steps, starting with ${menuRow.words}`} testID="go-plan-choose" onPress={() => startSelect(menuRow)} />
+      {!!aboveOf([menuRow]) && (
+        <MenuItem
+          label="Make it a smaller step"
+          spoken={`Make it a smaller step: ${menuRow.words}, under the step above`}
+          testID="go-plan-indent"
+          onPress={() => {
+            close();
+            indentRows([menuRow]);
+          }}
+        />
+      )}
+      {!!parentRow(menuRow) && (
+        <MenuItem
+          label="Take it out"
+          spoken={`Take it out: ${menuRow.words}, out of ${parentRow(menuRow)!.words}`}
+          testID="go-plan-outdent"
+          onPress={() => {
+            close();
+            outdentRows([menuRow]);
+          }}
+        />
+      )}
+      <MenuItem
+        label="Duplicate"
+        spoken={`Duplicate ${menuRow.words}`}
+        testID="go-plan-duplicate"
+        onPress={() => {
+          close();
+          edit(menuRow.seq, { kind: 'duplicate', items: [menuRow.itemId] });
+        }}
+      />
+      {menuRow.kind === 'routine' && !!menuRow.broken && (
+        <MenuItem
+          label="Take it apart"
+          spoken={`Take ${menuRow.words} apart: its steps stand in its place`}
+          testID="go-plan-ungroup"
+          onPress={() => {
+            close();
+            refusedMove(edit(menuRow.seq, { kind: 'ungroup', item: menuRow.itemId }));
+          }}
+        />
+      )}
       <MenuSep />
       <MenuItem
         label="Remove"
@@ -1036,6 +1232,44 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
         return did;
       }}
     />
+  ) : menu && 'group' in menu && selRows.length > 0 ? (
+    // P-118: Group… — the chosen steps wrapped in one block at the first one's place.
+    <GroupSheet
+      count={selRows.length}
+      anyOk={!inAny && selRows.every(partRow)}
+      eachOk={!inAny}
+      fallback={title}
+      onClose={close}
+      onStep={(words) => {
+        const did = edit(selRows[0].seq, { kind: 'group', items: selRows.map((r) => r.itemId), as: { step: words } });
+        if (did.ok) {
+          close();
+          selectedNone();
+        }
+        return did;
+      }}
+      onAny={() => {
+        if (!refusedMove(edit(selRows[0].seq, { kind: 'group', items: selRows.map((r) => r.itemId), as: { any: true } }))) return;
+        close();
+        selectedNone();
+      }}
+      onEach={() => setMenu({ groupEach: true })}
+    />
+  ) : menu && 'groupEach' in menu && selRows.length > 0 ? (
+    <ForEachSheet
+      lists={eachLists}
+      fallback={title}
+      onClose={close}
+      onPick={(list, own) => {
+        const as: Grouping = { each: { item: itemNameFor(list), list, ...(own && { own }) } };
+        const did = edit(selRows[0].seq, { kind: 'group', items: selRows.map((r) => r.itemId), as });
+        if (did.ok) {
+          close();
+          selectedNone();
+        }
+        return did;
+      }}
+    />
   ) : keptRow?.each?.kept && keptRow.ref ? (
     // P-108: + Add on a kept list — its items, a new row at the end to type in.
     <KeptSheet seq={keptRow.ref} list={keptRow.each.list} draft={editing ? root : undefined} fallback={title} onClose={close} />
@@ -1124,6 +1358,7 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
         // P-111: a row's own view — its own words (a step broken down), and Remove; the routine's own items are its Plan's.
         <>
           {!sub.each && !sub.any && <MenuItem label="Edit" spoken={`Edit ${sub.words}`} onPress={() => startTyping({ mode: 'words', path: view.key, text: sub.words })} />}
+          {everyRow.length > 0 && <MenuItem label="Choose steps" spoken={`Choose steps of ${sub.words}`} testID="go-plan-choose-routine" onPress={() => startSelect()} />}
           <MenuSep />
           <MenuItem
             label="Remove"
@@ -1140,6 +1375,8 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
       ) : (
       <>
       <MenuItem label="Change the name" onPress={() => startTyping({ mode: 'name', path: '', text: v.name })} />
+      {/* P-118: choose several steps to group, move, copy or remove together. */}
+      {everyRow.length > 0 && <MenuItem label="Choose steps" spoken={`Choose steps of ${v.name}`} testID="go-plan-choose-routine" onPress={() => startSelect()} />}
       {/* P-97: tags, for My routines' filter. */}
       {v.named && tagsWritable(v ? data.routines[v.routineId]?.tags : undefined) && <MenuItem label="Tags…" spoken={`Tags for ${v.name}`} testID="go-plan-tags-item" onPress={() => setMenu({ tags: true })} />}
       {/* P-109: where its work lives (B-18). */}
@@ -1387,7 +1624,7 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
                   ) : (
                     <View
                       ref={row.here ? hereRow : undefined}
-                      style={[styles.row, row.here && styles.rowHere, drag?.key === key && styles.rowDragging]}
+                      style={[styles.row, row.here && styles.rowHere, isSel(key) && styles.rowSelected, drag?.into === key && styles.rowInto, drag?.key === key && styles.rowDragging]}
                       role="group"
                       aria-label={says}
                       accessibilityLabel={says}
@@ -1395,14 +1632,34 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
                       {...(WEB && ({ onKeyDown: (e: { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; target: unknown; preventDefault: () => void }) => {
                         // P-102: Alt+↑ / Alt+↓ while focus is in the row (never while typing) moves it one place.
                         if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || typingIn(e.target as Element | null)) return;
+                        // P-118: Alt+→ makes it a smaller step of the step above; Alt+← takes it out of the block it is in. (The selection, when the row is in it.)
+                        if (editing && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+                          e.preventDefault();
+                          if (e.key === 'ArrowRight') indentRows(movingOf(row));
+                          else outdentRows(movingOf(row));
+                          return;
+                        }
                         const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
                         if (!by) return;
                         e.preventDefault();
-                        moveRow(row, by);
+                        if (editing && movingOf(row).length > 1) moveRows(movingOf(row), by < 0 ? 'up' : 'down');
+                        else moveRow(row, by);
                       } }) as object)}
-                      {...{ dataSet: { words: row.words, here: row.here ? 'true' : 'false', within: row.within ? 'true' : 'false', kind: row.kind, depth: String(row.depth - view.base), repeats: rail ? 'true' : 'false', dragging: drag?.key === key ? 'true' : 'false' } }}>
+                      {...{ dataSet: { words: row.words, selected: isSel(key) ? 'true' : 'false', here: row.here ? 'true' : 'false', within: row.within ? 'true' : 'false', kind: row.kind, depth: String(row.depth - view.base), repeats: rail ? 'true' : 'false', dragging: drag?.key === key ? 'true' : 'false' } }}>
                       {/* Too narrow (large text): no grip — the words keep their room (P-102: the moves are on the step's menu there). */}
-                      {editing && !narrow && (row.canUp || row.canDown) && <Grip words={row.words} keys={MOVE_KEYS} onStart={() => { const spans = spansOf(key); dragFrom.current = spans ? { key, spans } : undefined; }} onMove={(dy) => setDrag({ key, dy, line: dropOf(key, dy)?.line })} onDrop={(dy) => drop(row, dy)} onPress={() => setMenu({ reorder: key })} gripRef={moreRef(`grip:${key}`)} />}
+                      {/* P-118: selecting, a box to choose the row with (Shift: a range) — and the grip, on a chosen row, still drags them all. */}
+                      {selecting && (
+                        <Pressable
+                          onPress={(e) => toggleRow(row, !!(e as unknown as { shiftKey?: boolean })?.shiftKey || !!(e as unknown as { nativeEvent?: { shiftKey?: boolean } })?.nativeEvent?.shiftKey)}
+                          accessibilityRole="checkbox"
+                          accessibilityLabel={`Select ${row.words}`}
+                          accessibilityState={{ checked: isSel(key) }}
+                          style={(state) => [styles.check, (state as { focused?: boolean }).focused && RING]}
+                          testID="go-plan-select">
+                          <View style={[styles.checkBox, isSel(key) && styles.checkBoxOn]}>{isSel(key) && <Mark name="check" size={20} color={G.ink} />}</View>
+                        </Pressable>
+                      )}
+                      {editing && !narrow && !(selecting && !isSel(key)) && (row.canUp || row.canDown) && <Grip words={row.words} keys={MOVE_KEYS} onStart={() => { const spans = spansOf(key); dragFrom.current = spans ? { key, spans } : undefined; }} onMove={(dy, dx) => { const d = dropOf(key, dy, dx); setDrag({ key, dy, line: d?.line, ...(d?.into && { into: keyOf(d.into.path) }), ...(d?.out && { out: true }) }); }} onDrop={(dy, dx) => drop(row, dy, dx)} onPress={() => setMenu({ reorder: key })} gripRef={moreRef(`grip:${key}`)} />}
                       {/* P-103 (10; was ▤, the routine's mark, as a button): the disclosure chevron — › shut, ⌄ open. P-111: a
                           step broken down or a for each goes into its own view (›); a routine used as a step opens in place. */}
                       {insides === 'view' && <InsidesBtn words={shownWords} onPress={() => openView(row)} testID="go-plan-insides" dataSet={{ insides: key }} />}
@@ -1422,7 +1679,7 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
                         )}
                         <View style={narrow ? styles.wordsNarrow : styles.words}>
                           {/* P-111: a step broken down (or a for each) — a tap on its words goes in too (its chevron is the named way in). */}
-                          <Pressable style={styles.callName} disabled={insides !== 'view'} onPress={() => openView(row)} accessible={false} focusable={false} testID={insides === 'view' ? 'go-plan-into' : undefined}>
+                          <Pressable style={styles.callName} disabled={!selecting && insides !== 'view'} onPress={() => (selecting ? toggleRow(row) : openView(row))} accessible={false} focusable={false} testID={insides === 'view' && !selecting ? 'go-plan-into' : undefined}>
                             {/* P-98: a call reads the routine's name with the routine's mark. */}
                             {(!!row.call || !!row.slot) && (
                               <View {...decorative}>
@@ -1453,12 +1710,18 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
                           {!!row.each?.kept && keptRows(row)}
                         </View>
                       </View>
+                      {/* P-118: what the sideways drag will do, said at the row dragged. */}
+                      {drag?.key === key && (!!drag.into || !!drag.out) && (
+                        <T dim testID="go-plan-drag-hint">
+                          {drag.out ? 'Out' : 'Under the row above'}
+                        </T>
+                      )}
                       {/* P-117: read-only, a call row's ··· holds ↑ Queue alone (the routine it calls; not one removed). */}
                       {!editing && !!row.call && !row.call.removed && !!row.ref && (
                         <Btn ref={moreRef(key)} kind="plain" mark="more" spoken={`More for ${row.words}`} onPress={() => setMenu({ callQueue: key })} dataSet={{ more: key }} style={styles.sq} testID="go-plan-call-more" />
                       )}
                       {/* P-115: read-only, a row has no ··· (its menu is all edits). */}
-                      {editing && (
+                      {editing && !selecting && (
                         <Btn
                           ref={moreRef(key)}
                           kind="plain"
@@ -1492,8 +1755,27 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
 
           {drag?.line !== undefined && <View style={[styles.dropLine, { top: drag.line - 2 }]} testID="go-plan-drop" pointerEvents="none" />}
 
+          {/* P-118: Select's bar — what is chosen, and what can be done with it (it takes the Add row's place). */}
+          {selecting && (
+            <View style={styles.selBar} testID="go-plan-selbar" role="toolbar" aria-label="Chosen steps">
+              <T bold testID="go-plan-selcount">
+                {selRows.length === 0 ? 'Choose steps' : selRows.length === 1 ? '1 step chosen' : `${selRows.length} steps chosen`}
+              </T>
+              <View style={styles.selTools}>
+                <Btn kind="plain" label={selRows.length === everyRow.length && everyRow.length > 0 ? 'None' : 'All'} spoken={selRows.length === everyRow.length && everyRow.length > 0 ? 'Choose none' : 'Choose every step here'} onPress={() => setSel(selRows.length === everyRow.length ? [] : everyRow.map((r) => keyOf(r.path)))} testID="go-plan-sel-all" />
+                <Btn kind="plain" mark="split" label="Group…" spoken="Group the chosen steps" disabled={selRows.length === 0} onPress={() => setMenu({ group: true })} testID="go-plan-sel-group" />
+                <Btn kind="plain" mark="forward" label="In" spoken="Make the chosen steps smaller steps of the step above" disabled={selRows.length === 0 || !aboveOf(selRows)} onPress={() => indentRows(selRows)} testID="go-plan-sel-in" />
+                <Btn kind="plain" mark="back" label="Out" spoken="Take the chosen steps out of the block they are in" disabled={selRows.length === 0 || !parentRow(selRows[0])} onPress={() => outdentRows(selRows)} testID="go-plan-sel-out" />
+                <Btn kind="plain" mark="up" label="Up" spoken="Move the chosen steps up" disabled={selRows.length === 0} onPress={() => moveRows(selRows, 'up')} testID="go-plan-sel-up" />
+                <Btn kind="plain" mark="down" label="Down" spoken="Move the chosen steps down" disabled={selRows.length === 0} onPress={() => moveRows(selRows, 'down')} testID="go-plan-sel-down" />
+                <Btn kind="plain" label="Copy" spoken="Copy the chosen steps" disabled={selRows.length === 0} onPress={() => { if (refusedMove(edit(selRows[0].seq, { kind: 'duplicate', items: selRows.map((r) => r.itemId) }))) selectedNone(); }} testID="go-plan-sel-copy" />
+                <Btn kind="plain" mark="bin" label="Remove" spoken="Remove the chosen steps" danger disabled={selRows.length === 0} onPress={() => { if (refusedMove(edit(selRows[0].seq, { kind: 'removeMany', items: selRows.map((r) => r.itemId) }))) selectedNone(); }} testID="go-plan-sel-remove" />
+              </View>
+              <Btn label="Done choosing" onPress={() => setSel(null)} testID="go-plan-sel-done" />
+            </View>
+          )}
           {/* P-115: the Add row is Edit's (read-only, nothing is added). */}
-          {editing && (
+          {editing && !selecting && (
           <View ref={addBox} style={[styles.addRow, addFocused && RING]} {...{ dataSet: { typing: '' } }}>
             {/* P-103 (11): the field has the row's whole width and grows with its words; Insert and Add sit below it. */}
             <View style={styles.addMark}>
@@ -1554,6 +1836,35 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
   );
 }
 
+/**
+ * P-118: Group… — what the chosen steps are wrapped in: a step broken down (its words typed here), In any order (only steps
+ * and steps broken down can be parts), or a for each (opens the lists). A refused one stays open, in words.
+ */
+function GroupSheet({ count, anyOk, eachOk, onStep, onAny, onEach, onClose, fallback }: { count: number; anyOk: boolean; eachOk: boolean; onStep: (words: string) => { ok: boolean; reason?: string }; onAny: () => void; onEach: () => void; onClose: () => void; fallback: { current: unknown } }) {
+  const [words, setWords] = useState('');
+  const [error, setError] = useState('');
+  const keep = () => {
+    if (!tidy(words)) return;
+    const did = onStep(words);
+    if (!did.ok) setError(did.reason === 'cannot' ? 'Steps on both sides of Repeat from here can’t be grouped' : 'Couldn’t group them');
+  };
+  const them = count === 1 ? '1 step' : `${count} steps`;
+  return (
+    <Sheet title={`Group ${them}`} onClose={onClose} testID="go-group-sheet" fallback={fallback}>
+      {!!error && (
+        <T color={G.err} accessibilityRole="alert" testID="go-group-error">
+          {`! ${error}`}
+        </T>
+      )}
+      <Field value={words} onChangeText={(t) => { setWords(t); setError(''); }} accessibilityLabel="Words for the step they go in" placeholder="Words for the step they go in" submitBehavior="submit" returnKeyType="done" onSubmitEditing={keep} testID="go-group-words" {...{ dataSet: { first: 'true' } }} />
+      <Btn kind="filled" label="Group as a step" spoken={tidy(words) ? `Group ${them} as the step ${tidy(words)}` : 'Group as a step'} disabled={!tidy(words)} onPress={keep} size={18} testID="go-group-step" />
+      <Btn kind="plain" label="In any order" spoken={`Group ${them} as In any order`} disabled={!anyOk} onPress={onAny} testID="go-group-any" />
+      <Btn kind="plain" label="For each…" spoken={`Group ${them} as a for each`} disabled={!eachOk} onPress={onEach} testID="go-group-each" />
+      <Btn label="Close" onPress={onClose} testID="go-group-close" />
+    </Sheet>
+  );
+}
+
 /** "Repeat from here": a row of its own, with visible Move up / Move down and its menu (until I'm done or a number; take it out). */
 function DividerRow({ editing, divider, onMenu, edit, menuKey, moreRef, onLayout, viewRef }: { editing: boolean; divider: PlanDivider; onMenu: () => void; edit: (seq: string, e: RoutineEdit) => { ok: boolean }; menuKey: string; moreRef?: (el: ViewRef | null) => void; onLayout?: (e: LayoutChangeEvent) => void; viewRef?: (el: ViewRef | null) => void }) {
   const times = divider.repeat;
@@ -1595,6 +1906,8 @@ function MoveItems({ row, onMove }: { row: PlanRow; onMove: (by: -1 | 1) => void
 
 /** P-102: the keys that move a row (web), as `aria-keyshortcuts` says them. */
 const MOVE_KEYS = 'Alt+ArrowUp Alt+ArrowDown';
+/** P-118: how far (px) a drag must go sideways to nest the row (right) or take it out (left). */
+const SIDEWAYS_PX = 28;
 
 /** A field typed in, in place: it has the focus from the start; Return keeps the words, leaving it keeps them too. P-101: "{ } Insert" beside it. */
 function Typed({ value, label, placeholder, onChange, onSubmit, onBlur, onField, onCaret, insert }: { value: string; label: string; placeholder?: string; onChange: (text: string) => void; onSubmit: () => void; onBlur: () => void; onField: (el: HTMLInputElement) => void; onCaret?: () => void; insert: React.ReactNode }) {
@@ -2026,6 +2339,15 @@ const styles = StyleSheet.create({
   // The row being dragged stays where it is, dashed (audit F2: nothing is covered — HERE included); the line shows where it goes.
   rowDragging: { borderStyle: 'dashed', borderColor: G.dim },
   dropLine: { position: 'absolute', left: 0, right: 0, height: 4, backgroundColor: G.paper, zIndex: 3 },
+  // P-118: a row chosen (Select) — a thick light edge, as the HERE row has none of; a row a drag would nest under — dotted.
+  rowSelected: { borderColor: G.focus, borderWidth: 3, backgroundColor: G.surf2 },
+  rowInto: { borderColor: G.paper, borderStyle: 'dotted', borderWidth: 3 },
+  check: { width: TARGET, minHeight: TARGET, alignItems: 'center', justifyContent: 'center', marginLeft: -SP.s2 },
+  checkBox: { width: 28, height: 28, borderWidth: 2, borderColor: G.text, alignItems: 'center', justifyContent: 'center' },
+  checkBoxOn: { backgroundColor: G.focus, borderColor: G.focus },
+  // The bar that takes the Add row's place while steps are chosen: what is chosen, then what can be done with them.
+  selBar: { gap: SP.s2, borderWidth: 2, borderColor: G.focus, backgroundColor: G.surf, padding: SP.s2 },
+  selTools: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.s2 },
   // The white outline means HERE, and only HERE (focus has its own ring, in its own colour).
   rowHere: { borderColor: G.text, borderWidth: 3 },
   rowMark: { width: 24, alignItems: 'center' },

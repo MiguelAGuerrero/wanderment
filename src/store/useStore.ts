@@ -1,14 +1,14 @@
 import { create } from 'zustand';
 
 import type { Drafts } from '@/domain/chunk';
-import { applyUndo, sameValue, UndoEntry, undoEntry } from '@/domain/diff';
-import { Settings } from '@/domain/migrate';
-import { LogInput, logActivity, newId } from '@/domain/model';
-import { activePart, ChunkGiven, currentRun, holdsLockedParts, place, editRoutine, Given, isRunning, JumpTo, ListRef, readRoutine, readRun, Refusal, Result, RoutineEdit, routineNamed, runVerb, Verb } from '@/domain/run';
-import { copiedWords, Copied, copyAndAdd, copyFromLibrary, library, usesYour } from '@/domain/library';
-import { beginDraft, cancelDraft, draftBackTo, draftEdit, draftOf, DraftResult, hasChanges, saveDraft as saveTheDraft, undoDraftStep } from '@/domain/draft';
-import { Acted, alreadyQueued, noticeFor, runnerView, whatChanged } from '@/domain/runView';
 import { Ask, beginCompose, composeAnswer, StartKey } from '@/domain/composer';
+import { applyUndo, sameValue, UndoEntry, undoEntry } from '@/domain/diff';
+import { beginDraft, cancelDraft, draftBackTo, draftEdit, draftOf, DraftResult, hasChanges, saveDraft as saveTheDraft, undoDraftStep } from '@/domain/draft';
+import { Copied, copiedWords, copyAndAdd, copyFromLibrary, library, usesYour } from '@/domain/library';
+import { Settings } from '@/domain/migrate';
+import { logActivity, LogInput, newId } from '@/domain/model';
+import { activePart, ChunkGiven, currentRun, editRoutine, Given, holdsLockedParts, isRunning, JumpTo, ListRef, place, readRoutine, readRun, Refusal, Result, RoutineEdit, routineNamed, runVerb, Verb } from '@/domain/run';
+import { Acted, alreadyQueued, noticeFor, runnerView, whatChanged } from '@/domain/runView';
 import { Data, emptyData, Id, Run } from '@/domain/types';
 import { nameKey, tidyName } from '@/domain/values';
 
@@ -89,7 +89,7 @@ export interface ToLog {
 export type Did =
   /** `home` (P-96, ruling 7): the screen goes home — the press ended the run (finishing never opens Plan), or paused it. */
   | { ok: true; runId?: Id; routineId?: Id; home?: true }
-  | { ok: false; reason: Refusal | 'reconnecting' | DraftRefusal; running?: { runId: Id; name: string }; names?: string[] };
+  | { ok: false; reason: Refusal | 'reconnecting' | DraftRefusal; running?: { runId: Id; name: string }; names?: string[]; openCount?: number };
 
 /**
  * P-115: why a draft action was refused — `changed`: a routine the draft changed was changed elsewhere since (`names`);
@@ -200,7 +200,7 @@ interface State {
    * are kept (`toVerb`) and applied by `verbMarked` once the data is back, if the run is unchanged;
    * the ones that carry typed text are refused (`reconnecting`) and the screen keeps the text.
    */
-  /** Start (a tile, a row, Plan's Start for a routine with no run). A routine with a run going: that run is resumed. Refused `running` (saying what) while another run is running; `empty` for a routine with no steps. No Undo (P-95). */
+  /** Start (a tile, a row, Plan's Start): always a new run of the routine, beside any it has open (resuming one is `resumeRun`). Refused `running` (saying what) while another run is running; `empty` for a routine with no steps. No Undo (P-95). */
   /** `keepUndo`: the press also kept words still open in Plan — that edit's notice and Undo stay (never a silent edit). */
   startRoutine: (routineId: Id, keepUndo?: boolean) => Did;
   /** "New: <words>", the New tile (P-90): makes the routine only — named, on home, open edge, no steps, NO run — and answers with `routineId` (for a name there is: that routine, nothing written). Undo removes it. */
@@ -220,6 +220,8 @@ interface State {
   pauseRun: (runId: Id, reason?: string) => Did;
   /** The reason edited in place (each keystroke): only the reason changes; the Undo slot is left alone. */
   setPauseReason: (runId: Id, text: string) => Did;
+  /** The run's Execution_Label (1–60 characters, tidied; empty clears it), to tell it from other runs of its routine. Leaves an Undo. */
+  setRunLabel: (runId: Id, text: string) => Did;
   /** Home, after "Stop <name>?": nothing is running; the run stays where it is. No Undo. */
   leaveRun: (runId: Id) => Did;
   /** Next ("It's happened" on a wait). An Undo only when it ended the run (P-95). */
@@ -494,7 +496,7 @@ function act(verb: Verb | { kind: 'editRoutine'; routineId: Id; edit: RoutineEdi
     else if (r.refusedValue) useStore.setState({ runNotice: { verb: verb.kind, text: `Couldn’t keep {${r.refusedValue}}`, label: '' } });
     // P-117: pushed again — said; nothing is duplicated.
     else if (r.reason === 'queued') useStore.setState({ runNotice: { verb: verb.kind, text: alreadyQueued(s.data, verb), label: '' } });
-    return { ok: false, reason: r.reason ?? 'cannot', ...(r.running && { running: r.running }) };
+    return { ok: false, reason: r.reason ?? 'cannot', ...(r.running && { running: r.running }), ...(r.openCount !== undefined && { openCount: r.openCount }) };
   }
   // P-96 (ruling 7): finishing ends the run and Pause puts it down — either way the screen goes home.
   const home = r.said?.kind === 'ended' || verb.kind === 'pause';
@@ -525,7 +527,7 @@ function act(verb: Verb | { kind: 'editRoutine'; routineId: Id; edit: RoutineEdi
           // P-103 (audit F-4): removing a step is said, with its Undo, as every Remove (the conventional snackbar).
           // P-98: Copy is said too ("Copied “X” as “Y”" with its Undo): it makes a routine that is not on this screen.
           // P-109: the Places sheet's changes are said in the sheet, each with its Undo (the routine's menu is under it).
-          ...(verb.kind === 'editRoutine' && verb.edit.kind !== 'removeRoutine' && verb.edit.kind !== 'remove' && verb.edit.kind !== 'copy' && !PLACE_EDITS.has(verb.edit.kind) && { quiet: true as const }),
+          ...(verb.kind === 'editRoutine' && verb.edit.kind !== 'removeRoutine' && verb.edit.kind !== 'remove' && verb.edit.kind !== 'copy' && !BULK_EDITS.has(verb.edit.kind) && !PLACE_EDITS.has(verb.edit.kind) && { quiet: true as const }),
           ...((r.said?.kind === 'ended' || verb.kind === 'new' || verb.kind === 'plan' || verb.kind === 'jump' || (verb.kind === 'editRoutine' && verb.edit.kind === 'removeRoutine')) && { follows: true as const }),
         }
       : undefined,
@@ -603,6 +605,8 @@ const LABEL_COPY = 'Copy';
 /** P-109: the Places sheet's edits (each said, with its Undo, in the sheet). */
 // (P-108: and + Add on a kept list — from Plan or a tile, said with its Undo.)
 const PLACE_EDITS = new Set<RoutineEdit['kind']>(['addPlace', 'changePlace', 'movePlace', 'removePlace', 'keptList']);
+/** P-118: what a selection does to several steps at once is said, with its Undo (a plain move stays quiet). */
+const BULK_EDITS = new Set<RoutineEdit['kind']>(['removeMany', 'group', 'ungroup', 'duplicate']);
 
 /** F-1 (engine #8): what a refusal by a record of parts this version cannot read says. */
 export const PARTS_NEWER = 'These parts were started in a newer version of the app';
@@ -756,9 +760,8 @@ export const useStore = create<State>()((set, get) => ({
     // A second tap on Start: the run it made is running already, and its Undo stays.
     const cur = currentRun(get().data);
     if (cur && isRunning(get().data, cur) && cur.routineId === routineId) return { ok: true, runId: cur.id };
-    // A routine whose run was left: its Start is a Resume, and that needs nothing else running.
-    const had = Object.keys(get().data.runs).map((id) => readRun(get().data, id)).find((r) => r && !r.endedAt && r.routineId === routineId);
-    return (had && busyWith(had.id)) ?? act({ kind: 'start', routineId }, keepUndo ? 'keep' : 'clear');
+    // Start always makes a new run, beside any left open (resuming one is `resumeRun`'s).
+    return act({ kind: 'start', routineId }, keepUndo ? 'keep' : 'clear');
   }),
   createRoutine: gated<State['createRoutine']>(refused, (words) => {
     const had = get().data.routines;
@@ -790,6 +793,7 @@ export const useStore = create<State>()((set, get) => ({
     (runId, reason) => (reason !== undefined ? sayReconnecting() : keepPress('pause', runId)),
   ),
   setPauseReason: gated<State['setPauseReason']>(refused, (runId, text) => act({ kind: 'reason', runId, text }, 'keep')),
+  setRunLabel: gated<State['setRunLabel']>(refused, (runId, text) => act({ kind: 'setLabel', runId, label: text }, 'set')),
   leaveRun: gated<State['leaveRun']>(refused, (runId) => act({ kind: 'home', runId }, 'clear')),
   nextStep: gated<State['nextStep']>(
     refused,
@@ -863,7 +867,8 @@ export const useStore = create<State>()((set, get) => ({
   editDraft: gated<State['editDraft']>(refused, (rootId, seq, edit) => {
     const r = draftEdit(get().data, rootId, { seq, edit }, envNow());
     // As Plan's edits on the routine: quiet, but a removed step (and Copy, and the Places sheet's) is said.
-    const loud = edit.kind === 'remove' || edit.kind === 'copy' || PLACE_EDITS.has(edit.kind);
+    // (P-118: and so is what a selection does to several steps at once — group, take apart, copy, remove.)
+    const loud = edit.kind === 'remove' || edit.kind === 'copy' || BULK_EDITS.has(edit.kind) || PLACE_EDITS.has(edit.kind);
     return drafted(rootId, r, r.ok ? { text: r.said ?? '', label: edit.kind === 'copy' ? LABEL_COPY : EDIT_LABEL, quiet: !loud } : undefined);
   }),
   copyAndAddDraft: gated<State['copyAndAddDraft']>(refused, (rootId, libId, seq, after) => {

@@ -5,9 +5,9 @@
  * undefined, and the screen goes home.
  */
 import { routineInWords } from './atPick';
-import { activePart, anyBlock, calledWith, inSelfCall, runPath, backUp, intoCall, lockedParts, Part, partsJoined, partsOf, partToTakeUp, advance, canCall, heldBy, ListRef, ownBlock, refsOf, slotOf, bindingOf, callIO, callWords, currentRun, eachGives, eachPlace, eachWords, Frame, isScopeSeq, readByEach, valuesAtLevel, isCall, isInputCopy, isLiveCall, isPlanning, isRemovedCall, owedBy, queueRows, queueRuns, givenAhead, isRef, isRunning, isStep, isWait, Item, MAX_DEPTH, openRuns, outOf, place, Place, previous, readRoutine, readRun, RoutineEdit, routineBody, runVerb, RunState, Said, scopeLevel, Seq, stepOutOwes, Verb, view, valuesInPlay, visibleValue, wordsOf } from './run';
 import { hash } from './hash';
 import { addressesIn, PlaceShown, placesOf, placesShown, tidyPlaceText } from './places';
+import { activePart, advance, anyBlock, backUp, bindingOf, calledWith, callIO, callWords, canCall, currentRun, eachGives, eachPlace, eachWords, Frame, givenAhead, heldBy, inSelfCall, intoCall, isCall, isInputCopy, isLiveCall, isPlanning, isRef, isRemovedCall, isRunning, isScopeSeq, isStep, isWait, Item, ListRef, lockedParts, MAX_DEPTH, openRuns, outOf, owedBy, ownBlock, Part, partsJoined, partsOf, partToTakeUp, place, Place, previous, queueRows, queueRuns, readByEach, readRoutine, readRun, refsOf, routineBody, RoutineEdit, runPath, RunState, runVerb, Said, scopeLevel, Seq, slotOf, stepOutOwes, valuesAtLevel, valuesInPlay, Verb, view, visibleValue, wordsOf } from './run';
 import { Data, Id } from './types';
 import { joinItems, nameKey, namesIn, parseWords, tidyName, ValueEntry, valueText } from './values';
 
@@ -383,8 +383,10 @@ export interface Tile {
   partLevel?: number;
   /** P-117: the row marked as next — the first row that is not waiting (what the filled button at the bottom does). */
   next?: true;
-  /** P-117: the row's own key on home (a run's row: its routine; a part's: run/part). */
+  /** P-117: the row's own key on home (a run's row: its run's id; a part's: run/part). */
   row?: string;
+  /** Execution_Label: what the person called its run, to tell it from other runs of the routine. Absent when none. */
+  label?: string;
 }
 
 const INSIDE_ENV = { now: '1970-01-01T00:00:00.000Z', id: () => 'f1-inside' };
@@ -450,6 +452,7 @@ function tileOf(data: Data, s: Seq, run: RunState | undefined, current: Id | und
     ...(atItem && { atParts: partsFor(data, atRun, wordsOf(data, run, atItem), atFrames) }),
     ...(values.length && { values: values.map((e) => shownOf(data, e, scope)) }),
     runId: run.id,
+    ...(run.label && { label: run.label }),
     state: isWait(atItem) ? 'waiting' : isRunning(data, run) ? 'running' : 'paused',
     ...(atItem ? { at: wordsOf(data, run, atItem) } : { asking: true as const }),
     ...(reason && { reason }),
@@ -549,17 +552,22 @@ const markedRun = (data: Data): Id | undefined => (currentRun(data) ?? [...openR
 
 /**
  * Home's tiles: every routine that is on home or has a run going, in a FIXED order (when each was
- * first made; nothing is ranked). A removed routine is a tile only while a run of it is going.
+ * first made; nothing is ranked). Each open run is a tile of its own (a routine may have several, the one
+ * touched last first); a routine on home with none keeps one idle tile. A removed routine is a tile only
+ * while a run of it is going.
  */
 export function homeTiles(data: Data): Tile[] {
-  const open = new Map<Id, RunState>();
-  for (const r of [...openRuns(data)].sort(lastTouched).reverse()) open.set(r.routineId, r);
+  const open = new Map<Id, RunState[]>();
+  for (const r of [...openRuns(data)].sort(lastTouched)) open.set(r.routineId, [...(open.get(r.routineId) ?? []), r]);
   const current = markedRun(data);
   return Object.keys(data.routines)
     .map((id) => readRoutine(data, id))
     .filter((s): s is Seq => !!s && (open.has(s.id) || (s.home && !s.removedAt)))
     .sort(firstMade)
-    .map((s) => tileOf(data, s, open.get(s.id), current));
+    .flatMap((s) => {
+      const runs = open.get(s.id);
+      return runs?.length ? runs.map((r) => tileOf(data, s, r, current)) : [tileOf(data, s, undefined, current)];
+    });
 }
 
 /**
@@ -587,7 +595,7 @@ export function homeQueue(data: Data): Tile[] {
   const rows = queueRows(data).flatMap((r): Tile[] => {
     const t = tiles.get(r.run.id);
     if (!t) return [];
-    if (r.part === undefined) return [{ ...t, row: t.routineId }];
+    if (r.part === undefined) return [{ ...t, row: r.run.id }];
     const p = partRow(data, t, r.run, r.level!, r.part);
     return p ? [p] : [];
   });
@@ -692,6 +700,10 @@ export interface RunnerView {
   routineId: Id;
   /** The run's routine (its first layer). */
   name: string;
+  /** Execution_Label of the run, when it has one. */
+  label?: string;
+  /** When the run was started (ISO): shown beside the name when there is no label and the routine has several open runs. */
+  startedAt: string;
   /** running / paused: the run the app is on. left: open, but not the one the app is on. ended. */
   status: 'running' | 'paused' | 'left' | 'ended';
   /** The context line: the level it is in ("Done with <level>")… */
@@ -830,6 +842,8 @@ export function runnerView(data: Data, runId: Id): RunnerView | undefined {
     runId,
     routineId: run.routineId,
     name: readRoutine(data, run.routineId)?.words ?? '',
+    ...(run.label && { label: run.label }),
+    startedAt: run.startedAt,
     status: run.endedAt ? 'ended' : (run.status ?? 'left'),
     ...named,
     depth: frames.length,
@@ -1541,6 +1555,7 @@ const LABELS: Record<Acted, string> = {
   plan: 'Plan',
   pause: 'Pause',
   reason: 'Reason',
+  setLabel: 'Label',
   home: 'Home',
   next: 'Next',
   done: 'Done',
@@ -1649,6 +1664,24 @@ export function whatChanged(data: Data, verb: Verb | { kind: 'editRoutine'; rout
       return `Removed ${item(e.item)}${own ? ' and its smaller steps' : ''}${lastRepeating(e.item) ? WENT : ''}`;
     }
     if (e.kind === 'move') return `Moved ${item(e.item)}${e.by < 0 && lastRepeating(e.item) ? WENT : ''}`;
+    // P-118: steps moved together, grouped, taken apart, copied or removed together.
+    if ('items' in e || e.kind === 'ungroup') {
+      const ids = e.kind === 'ungroup' ? [e.item] : Array.isArray(e.items) ? e.items : [];
+      const some = ids.length === 1 ? item(ids[0]) : `${ids.length} steps`;
+      const wordsAt = (seq: Id | undefined, id: Id) => {
+        const i = readRoutine(data, seq ?? verb.routineId)?.items.find((x) => x.id === id);
+        return quoted(!i ? '' : isRef(i) ? (readRoutine(data, i.ref)?.words ?? '') : isWait(i) ? i.wait : i.text);
+      };
+      if (e.kind === 'removeMany') return `Removed ${some}`;
+      if (e.kind === 'duplicate') return `Copied ${some}`;
+      if (e.kind === 'ungroup') return `Took ${some} apart`;
+      if (e.kind === 'group') return `Grouped ${some}${'step' in e.as ? ` as ${quoted(e.as.step)}` : 'any' in e.as ? ' as In any order' : ' in a for each'}`;
+      if (e.kind === 'nest') return `Moved ${some} under ${wordsAt(e.in, e.under)}`;
+      if (e.kind === 'moveTo') {
+        const into = e.into && e.into !== verb.routineId ? readRoutine(data, e.into) : undefined;
+        return `Moved ${some}${into ? ` into ${quoted(into.words)}` : ''}`;
+      }
+    }
     if (e.kind === 'reword') return `Changed ${item(e.item)}`;
     if (e.kind === 'breakDown') return `Broke down ${item(e.item)}`;
     if (e.kind === 'toWait') return `Made ${item(e.item)} a wait`;

@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { editRoutine, Env, Item, readRun, runVerb, Verb } from './run';
-import { homeShown, homeTiles, leftOff, opensAt, noticeFor, panelView, pausedView, routineHue, routineView, runnerView, seeItAll, sinceWords, whatChanged } from './runView';
+import { homeShown, homeTiles, leftOff, noticeFor, opensAt, panelView, pausedView, routineHue, routineView, runnerView, seeItAll, sinceWords, whatChanged } from './runView';
 import { Data, emptyData, Id, Routine, Run } from './types';
 
 const T0 = Date.UTC(2026, 10, 24, 10, 0, 0);
@@ -131,6 +131,24 @@ describe('home: tiles', () => {
     expect(homeTiles(many).map((x) => x.routineId)).toEqual(Array.from({ length: 20 }, (_, i) => `r${19 - i}`));
     const one = start(many, 'r7');
     expect(homeTiles(one.d).map((x) => x.routineId)).toEqual(homeTiles(many).map((x) => x.routineId));
+  });
+
+  it('a routine with two open runs has a tile for each (newest touched first), each with its own label; the runner carries label and start time', () => {
+    const a = start(home(), 'acme');
+    let d = ok(a.d, { kind: 'pause', runId: a.id }).data;
+    d = ok(d, { kind: 'setLabel', runId: a.id, label: ' first  try ' }).data;
+    const b = ok(d, { kind: 'start', routineId: 'acme' });
+    d = b.data;
+    const tiles = homeTiles(d).filter((x) => x.routineId === 'acme');
+    expect(tiles.map((x) => x.runId)).toEqual([b.runId, a.id]);
+    expect(tiles[1].label).toBe('first try');
+    expect(tiles[0].label).toBeUndefined();
+    expect(homeTiles(d).map((x) => x.name)).toEqual(['Practise drawing', 'Feel at home in Spanish', 'Apply to Acme', 'Apply to Acme']);
+    expect(runnerView(d, a.id)).toMatchObject({ label: 'first try', startedAt: expect.any(String) });
+    expect(runnerView(d, b.runId!)!.label).toBeUndefined();
+    // Ending one leaves the other's tile and the routine.
+    const ended = ok(d, { kind: 'done', runId: b.runId! }).data;
+    expect(homeTiles(ended).filter((x) => x.routineId === 'acme').map((x) => x.runId)).toEqual([a.id]);
   });
 
   it('each tile has a colour that is its own for good (from the routine, not from where it sits)', () => {

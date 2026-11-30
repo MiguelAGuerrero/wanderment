@@ -24,8 +24,10 @@ const GRAB = WEB ? ({ touchAction: 'none', userSelect: 'none', cursor: 'grab' } 
  * (P-102 audit F1: the way to reorder without a drag).
  */
 /** (P-100: home's queue rows use it too — `ink` on a routine's colour, its own `testID`, and `style` for its place.) */
-export function Grip({ words, onStart, onMove, onDrop, onPress, gripRef, ink, testID = 'go-plan-grip', style, keys }: { words: string; keys?: string; onStart: () => void; onMove: (dy: number) => void; onDrop: (dy: number | undefined) => void; onPress: () => void; gripRef?: (el: unknown) => void; ink?: boolean; testID?: string; style?: object }) {
+export function Grip({ words, onStart, onMove, onDrop, onPress, gripRef, ink, testID = 'go-plan-grip', style, keys }: { words: string; keys?: string; onStart: () => void; onMove: (dy: number, dx: number) => void; onDrop: (dy: number | undefined, dx: number) => void; onPress: () => void; gripRef?: (el: unknown) => void; ink?: boolean; testID?: string; style?: object }) {
   const start = useRef<number | null>(null);
+  /** P-118: where the pointer began sideways — a drag to the right nests the row, to the left takes it out. */
+  const startX = useRef(0);
   const dragging = useRef(false);
   const ended = useRef(0);
   const box = useRef<ViewRef>(null);
@@ -34,15 +36,15 @@ export function Grip({ words, onStart, onMove, onDrop, onPress, gripRef, ink, te
   useEffect(() => {
     calls.current = { onStart, onMove, onDrop };
   });
-  const end = (to: number | undefined) => {
+  const end = (to: number | undefined, dx = 0) => {
     if (dragging.current) ended.current = Date.now();
     const was = dragging.current;
     dragging.current = false;
     start.current = null;
-    if (was) calls.current.onDrop(to);
+    if (was) calls.current.onDrop(to, dx);
   };
   const pointer = useRef<number | undefined>(undefined);
-  const moved = (y: number) => {
+  const moved = (y: number, x = startX.current) => {
     if (start.current === null) return;
     const dy = y - start.current;
     if (!dragging.current && Math.abs(dy) > DRAG_PX) {
@@ -56,7 +58,7 @@ export function Grip({ words, onStart, onMove, onDrop, onPress, gripRef, ink, te
       }
       calls.current.onStart();
     }
-    if (dragging.current) calls.current.onMove(dy);
+    if (dragging.current) calls.current.onMove(dy, x - startX.current);
   };
   // Web: DOM pointer events (touch and mouse alike). Pressed on the grip, the pointer is followed on the
   // whole window until it is let go: a quick first move is already off the grip before it counts as a
@@ -65,22 +67,23 @@ export function Grip({ words, onStart, onMove, onDrop, onPress, gripRef, ink, te
     const el = box.current as unknown as HTMLElement | null;
     if (!WEB || !el || typeof el.addEventListener !== 'function') return;
     let id: number | undefined;
-    const move = (e: PointerEvent) => e.pointerId === id && moved(e.clientY);
-    const stop = (e: PointerEvent, to: number | undefined) => {
+    const move = (e: PointerEvent) => e.pointerId === id && moved(e.clientY, e.clientX);
+    const stop = (e: PointerEvent, to: number | undefined, dx = 0) => {
       if (e.pointerId !== id) return;
       id = undefined;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
-      end(to);
+      end(to, dx);
     };
-    const up = (e: PointerEvent) => stop(e, start.current === null ? undefined : e.clientY - start.current);
+    const up = (e: PointerEvent) => stop(e, start.current === null ? undefined : e.clientY - start.current, e.clientX - startX.current);
     const cancel = (e: PointerEvent) => stop(e, undefined);
     const down = (e: PointerEvent) => {
       if (e.button !== 0 || id !== undefined) return;
       id = e.pointerId;
       pointer.current = e.pointerId;
       start.current = e.clientY;
+      startX.current = e.clientX;
       dragging.current = false;
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
@@ -95,18 +98,19 @@ export function Grip({ words, onStart, onMove, onDrop, onPress, gripRef, ink, te
     };
     // Once: the handlers are read through `calls`.
   }, []);
-  type Touch = { nativeEvent: { pageY: number } };
+  type Touch = { nativeEvent: { pageY: number; pageX: number } };
   // Native: the responder system (a vertical move past DRAG_PX claims the touch).
   const native = WEB
     ? {}
     : {
         onStartShouldSetResponderCapture: (e: Touch) => {
           start.current = e.nativeEvent.pageY;
+          startX.current = e.nativeEvent.pageX;
           return false;
         },
         onMoveShouldSetResponder: (e: Touch) => start.current !== null && Math.abs(e.nativeEvent.pageY - start.current) > DRAG_PX,
-        onResponderMove: (e: Touch) => moved(e.nativeEvent.pageY),
-        onResponderRelease: (e: Touch) => end(start.current === null ? undefined : e.nativeEvent.pageY - start.current),
+        onResponderMove: (e: Touch) => moved(e.nativeEvent.pageY, e.nativeEvent.pageX),
+        onResponderRelease: (e: Touch) => end(start.current === null ? undefined : e.nativeEvent.pageY - start.current, e.nativeEvent.pageX - startX.current),
         onResponderTerminationRequest: () => false,
         onResponderTerminate: () => end(undefined),
       };

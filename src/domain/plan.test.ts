@@ -265,13 +265,12 @@ describe('mode: what is refused while planning, and what clears it', () => {
     expect('status' in r.data.runs.A).toBe(false);
   });
 
-  it('Start on the routine of a run opened in Plan resumes that run; Start of ANOTHER routine while a run is opened in Plan is allowed — it is not running — P-101 (ruling 4; was "and that run keeps its mode"): no mode was written', () => {
+  it('Start on the routine of a run opened in Plan makes a new run and leaves that run as it was; Start of ANOTHER routine while a run is opened in Plan is allowed — it is not running — P-101 (ruling 4; was "and that run keeps its mode"): no mode was written', () => {
     const w = world([G(), seq('S', 'Sketch', [step('q')])], [aRun('A', 'G', [{ seq: 'G', at: 'b', round: 1 }], { status: 'running' })]);
     const d = ok(w, { kind: 'plan', runId: 'A' }).data;
     const same = ok(d, { kind: 'start', routineId: 'G' });
-    expect(same.runId).toBe('A');
-    expect(same.data.runs.A.status).toBe('running');
-    expect('mode' in same.data.runs.A).toBe(false);
+    expect(same.runId).not.toBe('A');
+    expect({ ...same.data.runs.A, status: undefined }).toEqual({ ...d.runs.A, status: undefined });
     const other = ok(d, { kind: 'start', routineId: 'S' });
     expect(run(other.data, other.runId!).status).toBe('running');
     expect('status' in other.data.runs.A).toBe(false);

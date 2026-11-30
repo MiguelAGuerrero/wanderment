@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const path = process.argv[2] ?? fileURLToPath(new URL('../../docs/ROADMAP.md', import.meta.url));
 const text = readFileSync(path, 'utf8');
-const lines = text.split('\n');
+// (A checkout with CRLF line endings reads the same.)
+const lines = text.split(/\r?\n/);
 const problems = [];
 const TAGS = new Set(['data', 'capture', 'ux', 'a11y', 'perf', 'platform', 'native', 'feature']);
 const STATUSES = new Set(['todo', 'in-progress', 'blocked', 'done']);

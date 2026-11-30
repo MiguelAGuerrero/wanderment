@@ -147,7 +147,8 @@ test.describe('Plan: a routine as a step', () => {
     await editPlan(page); // (P-115, rewritten: Plan opens read-only — Edit first.)
     await p.more('Research').click();
     const menu = await sheet(page, 'go-plan-menu');
-    await expect(menu.locator('[role="menuitem"]:not([data-sr-close])')).toHaveText(['Open', 'Edit inputs', 'Add a step after', 'Remove']);
+    // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+    await expect(menu.locator('[role="menuitem"]:not([data-sr-close])')).toHaveText(['Open', 'Edit inputs', 'Add a step after', 'Choose steps', 'Duplicate', 'Remove']);
     await menu.getByRole('menuitem', { name: 'Edit inputs of Research' }).click();
     await expect(await sheet(page, 'go-bind-sheet')).toBeVisible();
     await page.keyboard.press('Escape');

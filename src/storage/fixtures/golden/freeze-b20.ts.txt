@@ -1,0 +1,209 @@
+/**
+ * B-20 step 0 — FREEZES GOLDEN FIXTURES from the build BEFORE the execution record (2b02b9f: schema 4, data format 2;
+ * an ended run keeps only its place and the values standing at the end, and has no `record`). Run once, in that
+ * commit, with B20_OUT set; never part of the suite. It starts from `p117-schema4.sqlite` (everything frozen before)
+ * and uses that build's own store actions — and its Import, for what only an import could make there, in the shapes
+ * B-20 writes: a run ended with a `record` of a later version (`v: 2`) and an open run with a `record` of a later
+ * shape (`v: 1`, `values` not a list). What that build READ for its ended runs (`readRun`) is written to
+ * `b20-old-build.json`: the proof of what a run with no record reads as.
+ */
+import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+const OUT = process.env.B20_OUT!;
+
+const env = vi.hoisted(() => {
+  const ls = new Map<string, string>();
+  const state = { dbPath: '', openError: undefined as Error | undefined, hangWrites: false };
+  const localStorage = {
+    get length() {
+      return ls.size;
+    },
+    key: (i: number) => [...ls.keys()][i] ?? null,
+    getItem: (k: string) => (ls.has(k) ? ls.get(k)! : null),
+    setItem: (k: string, v: string) => void ls.set(k, String(v)),
+    removeItem: (k: string) => void ls.delete(k),
+  };
+  (globalThis as { localStorage?: unknown }).localStorage = localStorage;
+  return { ls, state, localStorage };
+});
+
+vi.mock('react-native', () => ({ Platform: { OS: 'web' } }));
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: {
+    getItem: async (k: string) => env.localStorage.getItem(k),
+    setItem: async (k: string, v: string) => env.localStorage.setItem(k, v),
+    removeItem: async (k: string) => env.localStorage.removeItem(k),
+  },
+}));
+vi.mock('./expoDb', async () => {
+  const { nodeDb } = await import('./nodeDb');
+  return {
+    openExpoDb: async () => {
+      if (env.state.openError) throw env.state.openError;
+      const db = nodeDb(env.state.dbPath);
+      return { ...db, transaction: (task: () => Promise<void>) => (env.state.hangWrites ? new Promise<void>(() => {}) : db.transaction(task)) };
+    },
+  };
+});
+vi.mock('./nativeBackup', () => ({ scheduleBackup: () => {} }));
+
+const settle = () => new Promise((r) => setTimeout(r, 40));
+
+async function load() {
+  vi.resetModules();
+  const { startPersistence } = await import('./persistence');
+  const { useStore } = await import('@/store/useStore');
+  await startPersistence();
+  return useStore;
+}
+type Store = Awaited<ReturnType<typeof load>>;
+
+/** Ids are a counter and the clock is fixed and stepped, so every session makes the same records. */
+let n = 0;
+let clock = 0;
+const T0 = Date.parse('2026-11-29T09:00:00.000Z');
+const tick = (minutes = 3) => vi.setSystemTime(new Date((clock += minutes * 60000)));
+
+beforeEach(() => {
+  env.ls.clear();
+  env.state.openError = undefined;
+  env.state.hangWrites = false;
+  env.state.dbPath = join(mkdtempSync(join(tmpdir(), 'wanderment-freezeb20-')), 'db.sqlite');
+  n = 0;
+  clock = T0;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(T0));
+  vi.stubGlobal('crypto', { randomUUID: () => `b20-${String(++n).padStart(3, '0')}` });
+});
+afterEach(async () => {
+  (await import('./persistence')).stopPersistence();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** What that build READ for its ended runs. */
+const old: Record<string, unknown> = {};
+const AT = '2026-11-29T09:30:00.000Z';
+/** What a person did with the build before B-20, through its own actions (and Import). */
+async function drive(store: Store) {
+  const s = () => store.getState();
+  const ok = (d: { ok: boolean; runId?: string; routineId?: string }) => {
+    expect(d).toMatchObject({ ok: true });
+    s().dismissRunNotice();
+    tick();
+    return (d.runId ?? d.routineId)!;
+  };
+  const { toBackup } = await import('@/domain/backup');
+  const { previewImport, confirmImport } = await import('@/store/importBackup');
+  const { readRun } = await import('@/domain/run');
+  const reimport = (change: (d: import('@/domain/types').Data) => void) => {
+    const file = JSON.parse(toBackup(s().data));
+    change(file.data);
+    const r = confirmImport(previewImport(JSON.stringify(file)));
+    expect(r.ok).toBe(true);
+    tick();
+  };
+  ok(s().pauseRun('p96-050'));
+  // "Pack" gives {bags}; "Ship" gives {date}, calls Pack, then sends.
+  const pack = ok(s().createRoutine('Pack'));
+  ok(s().editRoutine(pack, { kind: 'addStep', text: 'List the bags' }));
+  ok(s().editRoutine(pack, { kind: 'addStep', text: 'Zip them' }));
+  const packStep = s().data.routines[pack].items as { id: string }[];
+  ok(s().editRoutine(pack, { kind: 'gives', item: packStep[0].id, name: 'bags' }));
+  const ship = ok(s().createRoutine('Ship'));
+  ok(s().editRoutine(ship, { kind: 'addStep', text: 'Choose a date' }));
+  const shipStep = s().data.routines[ship].items as { id: string }[];
+  ok(s().editRoutine(ship, { kind: 'gives', item: shipStep[0].id, name: 'date' }));
+  ok(s().editRoutine(ship, { kind: 'addCall', routine: pack }));
+  ok(s().editRoutine(ship, { kind: 'addStep', text: 'Send it' }));
+  const tidy = ok(s().createRoutine('Tidy the desk'));
+  ok(s().editRoutine(tidy, { kind: 'addStep', text: 'Clear the top' }));
+  ok(s().editRoutine(tidy, { kind: 'addStep', text: 'Wipe it' }));
+  const water = ok(s().createRoutine('Water the plants'));
+  ok(s().editRoutine(water, { kind: 'addStep', text: 'Fill the can' }));
+  ok(s().editRoutine(water, { kind: 'addStep', text: 'Pour' }));
+  const waterStep = s().data.routines[water].items as { id: string }[];
+  ok(s().editRoutine(water, { kind: 'gives', item: waterStep[0].id, name: 'plant' }));
+  // 1. An ended run of Ship that called Pack, with a value given in each.
+  const r1 = ok(s().startRoutine(ship));
+  const step = (runId: string) => {
+    const run = readRun(s().data, runId)!;
+    return run.frames[run.frames.length - 1].at!;
+  };
+  ok(s().typeValue(r1, step(r1), 'date', 'Friday'));
+  ok(s().nextStep(r1));
+  ok(s().stepIn(r1));
+  ok(s().typeValue(r1, step(r1), 'bags', 'two'));
+  for (let i = 0; i < 6 && !readRun(s().data, r1)!.endedAt; i++) ok(s().nextStep(r1));
+  expect(readRun(s().data, r1)!.endedAt).toBeDefined();
+  // 2. An ended run with a pause note, ended by "End this run" (the note kept).
+  const r2 = ok(s().startRoutine(tidy));
+  ok(s().pauseRun(r2, 'the phone rang'));
+  ok(s().endRun(r2));
+  // 3. An open run of Water the plants: a value and a pause note.
+  const r3 = ok(s().startRoutine(water));
+  ok(s().typeValue(r3, step(r3), 'plant', 'the fern'));
+  ok(s().pauseRun(r3, 'dry soil'));
+  // Only an import could make these there: a record of a later version, and one of a later shape.
+  reimport((d) => {
+    d.runs['b20-later-ended'] = { id: 'b20-later-ended', routineId: tidy, startedAt: AT, endedAt: AT, endedBy: 'done', touchedAt: AT, frames: [{ seq: tidy, at: (d.routines[tidy].items as { id: string }[])[0].id, round: 1 }], changes: [], record: { v: 2, kept: 'a later version', values: [{ their: 'shape' }] } } as never;
+    d.runs['b20-later-open'] = { id: 'b20-later-open', routineId: water, startedAt: AT, frames: [{ seq: water, at: (d.routines[water].items as { id: string }[])[0].id, round: 1 }], changes: [], queue: Date.parse(AT), record: { v: 1, values: 'a later shape', extra: { x: 1 } } } as never;
+  });
+  for (const id of [r1, r2, 'b20-later-ended']) old[id] = JSON.parse(JSON.stringify(readRun(s().data, id)));
+  // Last: the run the app is on, running.
+  ok(s().resumeRun('p96-050'));
+  await settle();
+  return { ship, pack, tidy, water, r1, r2, r3 };
+}
+const settingsOf = (store: Store) => {
+  const s = store.getState();
+  return { showShading: s.showShading, recentSearches: s.recentSearches, leftAsIs: s.leftAsIs, whyOfferOff: s.whyOfferOff, firstRunDone: s.firstRunDone };
+};
+const snapshot = (store: Store) => JSON.parse(JSON.stringify({ data: store.getState().data, settings: settingsOf(store) }));
+let expected: { data: import('@/domain/types').Data; settings: ReturnType<typeof settingsOf> };
+
+it('1. the database (schema 4), the backup and what the store held', async () => {
+  copyFileSync(join(__dirname, 'fixtures/golden/p117-schema4.sqlite'), env.state.dbPath);
+  let store = await load();
+  expect(store.getState().storage).toEqual({ state: 'ready', kind: 'sqlite' });
+  old.ids = await drive(store);
+  await settle();
+  expected = snapshot(store);
+  expect(env.ls.has('wanderment:journal')).toBe(false);
+  store = await load();
+  expect(snapshot(store)).toEqual(expected);
+  const { nodeDb } = await import('./nodeDb');
+  const db = nodeDb(env.state.dbPath);
+  expect(await db.all('PRAGMA user_version')).toEqual([{ user_version: 4 }]);
+  await db.exec('VACUUM');
+  db.close();
+  copyFileSync(env.state.dbPath, join(OUT, 'b20-schema4.sqlite'));
+  writeFileSync(join(OUT, 'b20-expected.json'), JSON.stringify(expected, null, 2) + '\n');
+  writeFileSync(join(OUT, 'b20-old-build.json'), JSON.stringify(old, null, 2) + '\n');
+  const { toBackup } = await import('@/domain/backup');
+  writeFileSync(join(OUT, 'b20-backup.json'), toBackup(store.getState().data, new Date('2026-11-29T10:30:00.000Z')));
+});
+
+it('2. the pending journal (eight keys): everything, never committed', async () => {
+  const store = await load();
+  env.state.hangWrites = true;
+  expect(store.getState().replaceData(JSON.parse(JSON.stringify(expected.data)))).toBe(true);
+  await settle();
+  expect(snapshot(store).data).toEqual(expected.data);
+  const raw = env.ls.get('wanderment:journal')!;
+  expect(Object.keys(JSON.parse(raw).changes).sort()).toEqual(['deleteActivities', 'deleteRoutines', 'deleteRuns', 'deleteThreads', 'upsertActivities', 'upsertRoutines', 'upsertRuns', 'upsertThreads']);
+  writeFileSync(join(OUT, 'b20-journal.json'), raw);
+});
+
+it('3. the fallback blob (a browser that can’t run SQLite)', async () => {
+  env.state.openError = new Error('no OPFS');
+  const store = await load();
+  expect(store.getState().storage).toEqual({ state: 'ready', kind: 'local' });
+  expect(store.getState().replaceData(JSON.parse(JSON.stringify(expected.data)))).toBe(true);
+  await settle();
+  expect(snapshot(store).data).toEqual(expected.data);
+  writeFileSync(join(OUT, 'b20-fallback.json'), env.ls.get('wanderment')!);
+});

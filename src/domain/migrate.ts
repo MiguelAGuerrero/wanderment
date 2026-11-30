@@ -78,10 +78,11 @@ const READ: { [K in Collection]: (raw: unknown, key: string, bad: Bad) => Record
   },
   runs(raw, key, bad) {
     const r = raw as Partial<Run> | null;
-    if (!isRecord(r) || typeof r.routineId !== 'string' || typeof r.startedAt !== 'string' || !textOrAbsent(r.parentRunId) || !textOrAbsent(r.endedAt) || !textOrAbsent(r.waitingSince)) {
+    if (!isRecord(r) || typeof r.routineId !== 'string' || typeof r.startedAt !== 'string' || !textOrAbsent(r.parentRunId) || !textOrAbsent(r.endedAt) || !textOrAbsent(r.waitingSince) || (r.label !== undefined && typeof r.label !== 'string')) {
       bad('A run in the backup is malformed.');
       return undefined;
     }
+    // B-20: `record` is deliberately not validated: kept whatever its shape (record.ts decides what it can read).
     // P-86: its place is a list of levels (a sequence, an item or none, a round), its changes a list.
     const frame = (f: unknown) => isRecord(f) && typeof f.seq === 'string' && textOrAbsent(f.at) && (f.round === undefined || typeof f.round === 'number');
     if (r.frames !== undefined && !(Array.isArray(r.frames) && r.frames.every(frame))) bad('A run in the backup has a place that isn’t in the right shape.');

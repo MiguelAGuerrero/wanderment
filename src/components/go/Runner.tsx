@@ -26,6 +26,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions,
 
 import { chunkAt, ChunkField, chunkView, Drafts } from '@/domain/chunk';
 import { NOTE_PAD, NOTE_SIZES, noteType } from '@/domain/goText';
+import { openRuns } from '@/domain/run';
 import { panelView, partsText, routineHue, runnerView, RunnerView, sinceWords, StepPart, ValueField, wordsShown } from '@/domain/runView';
 import { useStore } from '@/store/useStore';
 
@@ -37,8 +38,8 @@ import { PartsList } from './Parts';
 import { OpenRows, PlaceRow } from './Places';
 import { decideWhere } from './session';
 import { face, G, hueOf, SP, TARGET } from './tokens';
-import { DraftListSheet, EntrySheet, Gives, Parts, ValueFields, ValueSheet, ValuesRow } from './Values';
 import { Btn, Confirm, Field, focusOn, focusSoon, GoScreen, hard, HiddenH1, Said, Sheet, T, useBackCloses, useKeys, useVisibleHeight, ViewRef } from './ui';
+import { DraftListSheet, EntrySheet, Gives, Parts, ValueFields, ValueSheet, ValuesRow } from './Values';
 
 const WEB = Platform.OS === 'web';
 /** P-112: the chunk at a place it has not been changed at — one step in view, nothing open, nothing typed. */
@@ -342,6 +343,15 @@ export function Runner({ runId }: { runId: string }) {
     </View>
   );
   const pinTop = !seen || seen.height >= 360;
+  // Req 3.6: with two or more runs of this routine open, which one this is — its label, else when it was started — beside the routine's name.
+  const several = openRuns(data).filter((r) => r.routineId === v.routineId).length > 1;
+  const which = v.label ?? (v.startedAt && sinceWords(v.startedAt) ? `started ${sinceWords(v.startedAt)}` : '');
+  const whichLine =
+    several && which ? (
+      <T dim testID="go-runner-which" style={styles.which}>
+        {`${v.name} · ${which}`}
+      </T>
+    ) : null;
   const panelEl = (
     <Panel
       runId={runId}
@@ -368,6 +378,7 @@ export function Runner({ runId }: { runId: string }) {
       {pinTop && topLine}
       <ScrollView style={styles.column} contentContainerStyle={styles.columnBody} keyboardShouldPersistTaps="handled" testID="go-column">
       {!pinTop && topLine}
+      {whichLine}
       {/* Audit F6: with little room the values and the note on them are one row high and scroll inside it. */}
       <ScrollView style={[tight && styles.valuesTight, cv && styles.valuesAhead]} contentContainerStyle={tight && styles.valuesTightBody} nestedScrollEnabled keyboardShouldPersistTaps="handled" testID="go-values-area">
         {/* P-110 (the owner: "not displaying placeholders if those values aren't supplied"): only the values held at the place. */}
@@ -850,6 +861,7 @@ function PauseSheet({ name, reason, onPause, onClose, fallback }: { name: string
 
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
+  which: { marginHorizontal: GUTTER, marginTop: SP.s2 },
   // P-101 (ruling 2): the path (it wraps) and, at its right, the doors; with too little room the doors go beneath, at the right.
   context: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: SP.s2, marginHorizontal: GUTTER, marginTop: SP.s2, borderWidth: 2, borderColor: G.line, paddingHorizontal: SP.s1, paddingVertical: SP.s1 },
   // Tall enough for a parent and a level, always: the note does not move when a level is entered.

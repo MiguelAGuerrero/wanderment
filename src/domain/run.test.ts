@@ -92,14 +92,24 @@ describe('Start', () => {
     }
   });
 
-  it('a routine that already has an open run (a double tap; its tile reads Resume): that run is resumed, no second run', () => {
+  it('a routine that already has a paused run: Start makes a new run and leaves the paused one untouched', () => {
     const a = start(world(seq('R', 'R', [step('a'), step('b')])), 'R');
     const paused = ok(a.d, { kind: 'pause', runId: a.id }).data;
     const again = go(paused, { kind: 'start', routineId: 'R' });
     expect(again.ok).toBe(true);
+    expect(again.runId).not.toBe(a.id);
+    expect(Object.keys(again.data.runs).sort()).toEqual([a.id, again.runId!].sort());
+    expect(run(again.data, again.runId!).status).toBe('running');
+    // Only its status slot is given up (the app is on one run at a time); place, values and the rest stay.
+    expect({ ...again.data.runs[a.id], status: undefined }).toEqual({ ...paused.runs[a.id], status: undefined });
+  });
+
+  it('a Start press while the run it made is still running (a double tap): answers with that run, no second run', () => {
+    const a = start(world(seq('R', 'R', [step('a'), step('b')])), 'R');
+    const again = go(a.d, { kind: 'start', routineId: 'R' });
+    expect(again.ok).toBe(true);
     expect(again.runId).toBe(a.id);
     expect(Object.keys(again.data.runs)).toEqual([a.id]);
-    expect(run(again.data, a.id).status).toBe('running');
   });
 
   it('while another run is running: refused, saying what is running; nothing changes', () => {
@@ -508,7 +518,8 @@ describe('Pause / Resume / Home', () => {
     expect(at(d, id)).toEqual(['R:a:1']);
     const cleared = ok(d, { kind: 'reason', runId: id, text: '  ' }).data;
     expect('reason' in cleared.runs[id]).toBe(false);
-    expect(json(cleared.runs[id])).toEqual(json({ ...d.runs[id], reason: undefined }));
+    // (B-20: the pause note's log follows the note; only the record differs.)
+    expect(json({ ...cleared.runs[id], record: undefined })).toEqual(json({ ...d.runs[id], record: undefined, reason: undefined }));
   });
 
   it('the reason lives through Resume until the first verb that moves the place, and each such verb drops it', () => {

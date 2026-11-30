@@ -119,12 +119,14 @@ for (const [label, size] of [
       // A step's ··· is the anchored menu, as anywhere in Plan.
       await p.more('Poke at it').click();
       // (Under 340 px, with no grip, Move up / Move down are on it too — P-102 audit F1.)
-      await expect(menuItems(await arrived(page, 'go-plan-menu'))).toHaveText(size.width > 300 ? ['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Remove'] : ['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Move up', 'Move down', 'Remove']);
+      // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+      await expect(menuItems(await arrived(page, 'go-plan-menu'))).toHaveText(size.width > 300 ? ['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Choose steps', 'Make it a smaller step', 'Take it out', 'Duplicate', 'Remove'] : ['Edit', 'Add a step after', 'Break it down', 'Gives…', 'Move up', 'Move down', 'Choose steps', 'Make it a smaller step', 'Take it out', 'Duplicate', 'Remove']);
       await closeMenu(page, 'go-plan-menu');
       // Its own ··· (the heading's): Edit its words, Remove.
       await editPlan(page); // (P-115, rewritten: the routine's ··· edits are Edit's — Edit first.)
       await p.screen.getByTestId('go-plan-more').click();
-      await expect(menuItems(await arrived(page, 'go-plan-routine'))).toHaveText(['Edit', 'Remove']);
+      // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+      await expect(menuItems(await arrived(page, 'go-plan-routine'))).toHaveText(['Edit', 'Choose steps', 'Remove']);
       await closeMenu(page, 'go-plan-routine');
       await noSerious(page);
       await rules(p.screen);
@@ -157,7 +159,8 @@ for (const [label, size] of [
       await editPlan(page); // (P-115, rewritten: the routine's ··· edits are Edit's — Edit first.)
       await p.screen.getByTestId('go-plan-more').click();
       // (No Edit: its words are the sentence. The step just added is the last action: its Undo is here.)
-      await expect(menuItems(await arrived(page, 'go-plan-routine'))).toHaveText([/^Undo added/, 'Remove']);
+      // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+      await expect(menuItems(await arrived(page, 'go-plan-routine'))).toHaveText([/^Undo added/, 'Choose steps', 'Remove']);
       await closeMenu(page, 'go-plan-routine');
       await noSerious(page);
       await rules(p.screen);

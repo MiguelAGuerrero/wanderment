@@ -194,7 +194,16 @@ describe('the build with the work queue reads that data', () => {
     const data = json(BEFORE.data);
     const rows = homeQueue(data);
     const runs = rows.filter((r) => !r.queuedPart);
-    expect(runs.map((r) => [r.name, tileLine(r).line])).toEqual(OLD.milkDone.home.map((r) => [r.name, r.line]));
+    // Read as that build was captured (2026-11-28, UTC): a wait's line says its day relative to now and to the local day ("since today"), so a fixed clock and zone.
+    const zone = process.env.TZ;
+    process.env.TZ = 'UTC';
+    try {
+      const then = new Date('2026-11-28T15:30:00.000Z');
+      expect(runs.map((r) => [r.name, tileLine(r, then).line])).toEqual(OLD.milkDone.home.map((r) => [r.name, r.line]));
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
     expect(rows.find((r) => r.name === 'Return the library books')).toMatchObject({ task: true, at: 'Return the library books' });
     expect(rows.filter((r) => r.task).map((r) => r.name)).toEqual(['Return the library books']);
     expect(rows.at(-1)).toMatchObject({ name: 'Get better at hands', queuedPart: 'p99-study', part: 'Study: hand anatomy, chapter 3', at: 'Study: hand anatomy, chapter 3', path: ['Get better at hands', 'In any order'] });

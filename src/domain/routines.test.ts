@@ -6,8 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { editRoutine, Env, Item, runVerb, Verb } from './run';
 import { addTags, allTags, findRows, hasNoEnd, homeGroups, letterOf, myRoutines, routineSections, tagKey, tagsOf, tagsWritable, tidyTag } from './routines';
+import { editRoutine, Env, Item, runVerb, Verb } from './run';
 import { Data, emptyData, Id, Routine } from './types';
 
 let n = 0;
@@ -112,8 +112,8 @@ describe('My routines: every named routine, A–Z, with letter headings', () => 
   it('a routine with a run going says so (its run, and whether it is the one running)', () => {
     const s = start(world(seq('a', 'Alpha', [step('a1')]), seq('b', 'Beta', [step('b1')])), 'a');
     const rows = myRoutines(s.d);
-    expect(rows[0]).toMatchObject({ routineId: 'a', runId: s.id, running: true });
-    expect(rows[1].runId).toBeUndefined();
+    expect(rows[0]).toMatchObject({ routineId: 'a', executions: [{ runId: s.id, running: true }] });
+    expect(rows[1].executions).toEqual([]);
   });
 });
 
@@ -248,6 +248,20 @@ describe('fixes after the audit (P-97 F1, F4, F5)', () => {
     expect(tagsWritable(undefined)).toBe(true);
     expect(tagsWritable(['a', 'b'])).toBe(true);
     expect(myRoutines(data).find((x) => x.routineId === 'r')).toMatchObject({ tags: [], tagsLocked: true });
+  });
+
+  it('a routine with several runs open offers each, oldest first, with its label; still one row', () => {
+    const w = world(seq('a', 'Alpha', [step('a1'), step('a2')]));
+    const first = start(w, 'a');
+    const paused = ok(first.d, { kind: 'pause', runId: first.id }).data;
+    const second = start(paused, 'a');
+    const labelled = ok(second.d, { kind: 'setLabel', runId: second.id, label: '  Mural  ' }).data;
+    const rows = myRoutines(labelled);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].executions.map((e) => e.runId).sort()).toEqual([first.id, second.id].sort());
+    expect(rows[0].executions.find((e) => e.runId === second.id)).toMatchObject({ label: 'Mural', running: true });
+    expect(rows[0].executions.find((e) => e.runId === first.id)).not.toHaveProperty('label');
+    expect(rows[0].executions.find((e) => e.runId === first.id)).not.toHaveProperty('running');
   });
 
   it('F5: a row says when its routine has a run going — running, paused or waiting, where it is', () => {

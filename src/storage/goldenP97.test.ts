@@ -178,7 +178,7 @@ describe('the build with My routines reads that data: no tags, every named routi
     expect(routineSections(rows).map((s) => s.letter)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'L', 'M', 'P', 'R', 'S', 'T', 'W', 'Z']);
     expect(rows.find((r) => r.name === 'Draw every day')).toMatchObject({ gives: ['subject'], asks: [] });
     expect(rows.find((r) => r.name === 'Éclair practice')!.empty).toBe(true);
-    expect(rows.find((r) => r.name === 'Read a chapter')).toMatchObject({ runId: 'p96-050', running: true });
+    expect(rows.find((r) => r.name === 'Read a chapter')).toMatchObject({ executions: [{ runId: 'p96-050', running: true }] });
   });
 
   it('home: only the 16 runs going — Ongoing the two whose routine repeats until done at its top, Finishing the rest (a loop inside a step, a counted one) — in the order they were started; no routine with nothing going', async () => {

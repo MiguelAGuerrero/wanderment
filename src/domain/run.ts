@@ -23,6 +23,7 @@
  */
 import { normalizeName } from './model';
 import { placesWritable, tidyPlaceText } from './places';
+import { loggedValue, withNote, withoutValue, withSnapshot, withValue } from './record';
 import { tagsOf, tagsWritable } from './tags';
 import { Data, Id, Routine, Run } from './types';
 import { capValue, isEntry, isName, joinItems, MAX_ITEMS, MAX_VALUES, nameKey, namesIn, parseWords, readValues, renameIn, tidyName, ValueEntry } from './values';
@@ -179,6 +180,8 @@ export interface RunState {
   reason?: string;
   /** When a verb last moved or touched it. */
   touchedAt?: string;
+  /** Execution_Label: what the person called this run to tell it from others of its routine (tidied; absent when none). */
+  label?: string;
   endedBy?: 'done' | 'finished';
   /** P-96: its values (what can be read of them: see `readValues`). Empty for every run from before P-96. */
   values: ValueEntry[];
@@ -301,7 +304,36 @@ export type RoutineEdit =
    * fine), after a row or at the end. Inside a block, a part is a step or a step broken down: a wait, a routine, a for
    * each, another In any order, Repeat from here and a new name for the block are refused there (`cannot`).
    */
-  | { kind: 'addAny'; after?: Id | null; parts?: string[] };
+  | { kind: 'addAny'; after?: Id | null; parts?: string[] }
+  /**
+   * P-118: steps taken out of this sequence and put, in their order, in `into` (absent: this one) after `after`
+   * (absent: at the end; null: first) — one edit, one Undo. `into` is this routine's own: itself, a step broken down,
+   * a for each or an In any order block of it, or the routine itself from inside one. Refused `cannot` for anywhere
+   * else, for a block put inside itself, and for a step an In any order block would not take as a part (a wait, a
+   * routine, a for each, another block, a routine's name as a step); `no-such-step` for a step or `after` that is not there.
+   */
+  | { kind: 'moveTo'; items: Id[]; into?: Id; after?: Id | null }
+  /**
+   * P-118: steps made the last of what is under the row `under` (of the sequence `in`, absent: this one). A step broken
+   * down, a for each or an In any order block takes them at its end; a plain step that gives no name becomes a step
+   * broken down (its words the heading, as Break it down) holding them. Refused `cannot` for any other row.
+   */
+  | { kind: 'nest'; items: Id[]; under: Id; in?: Id }
+  /**
+   * P-118: steps of this sequence wrapped in a new block at the place of the first of them — a step broken down
+   * (`step`: its words), a for each (as Add's), or an In any order block. Refused `cannot` when they stand on both sides of
+   * Repeat from here, or are not what the block takes (see `moveTo`).
+   */
+  | { kind: 'group'; items: Id[]; as: Grouping }
+  /** P-118: a block (a step broken down, a for each, an In any order block) taken apart: its steps stand in its place. */
+  | { kind: 'ungroup'; item: Id }
+  /** P-118: copies of these steps (a block with a copy of its own smaller steps), new ids, right after the last of them. */
+  | { kind: 'duplicate'; items: Id[] }
+  /** P-118: these steps removed in one edit, one Undo. */
+  | { kind: 'removeMany'; items: Id[] };
+
+/** P-118: what `group` wraps steps in. */
+export type Grouping = { step: string } | { each: { item: string; list: string; own?: 'asked' | 'kept' } } | { any: true };
 
 export type Verb =
   | { kind: 'start'; routineId: Id }
@@ -317,6 +349,8 @@ export type Verb =
   | { kind: 'plan'; runId: Id }
   | { kind: 'pause'; runId: Id; reason?: string }
   | { kind: 'reason'; runId: Id; text: string }
+  /** Execution_Label: the words that tell this run apart from other open runs of its routine (tidied, capped at 60; none when empty). */
+  | { kind: 'setLabel'; runId: Id; label: string }
   | { kind: 'home'; runId: Id }
   /**
    * P-98: `owed` — Next pressed on a call or a step broken down without stepping in, and the fields it then showed
@@ -438,6 +472,8 @@ export interface Result {
   routineId?: Id;
   /** Refused because something is running: what. */
   running?: { runId: Id; name: string };
+  /** Refused with `has-run`: how many open runs of the routine remain. */
+  openCount?: number;
   /** This write folded the run's this-run changes (from the build before) into its routine: the routine's name. */
   folded?: string;
   /** P-110: a move cleared these values (their giving steps are no longer above the place): said, with its Undo. */
@@ -804,6 +840,7 @@ export function readRun(data: Data, id: Id): RunState | undefined {
     ...(!ended && r.mode === 'plan' && r.status !== 'running' && { mode: 'plan' as const }),
     ...(text(r.reason) && r.reason.trim() && { reason: r.reason }),
     ...(text(r.touchedAt) && { touchedAt: r.touchedAt }),
+    ...(text(r.label) && r.label.trim() && { label: r.label.trim() }),
     ...((r.endedBy === 'done' || r.endedBy === 'finished') && { endedBy: r.endedBy }),
     values: readValues(r.values),
     // P-100: only a number this version can order by (anything else is left in the record as it is, and not read).
@@ -964,16 +1001,13 @@ export function queueKey(run: RunState): number {
 }
 const byStart = (a: RunState, b: RunState) => (a.startedAt < b.startedAt ? -1 : a.startedAt > b.startedAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const byQueue = (a: RunState, b: RunState) => queueKey(a) - queueKey(b) || byStart(a, b);
-const byTouch = (a: RunState, b: RunState) => ((a.touchedAt ?? '') < (b.touchedAt ?? '') ? -1 : (a.touchedAt ?? '') > (b.touchedAt ?? '') ? 1 : a.id < b.id ? 1 : -1);
 
 /**
- * P-100: home's queue — its rows, top first. Each routine with a run going is one row: its open run touched last
- * (should an import have left two), when its routine can be read and the run has a place.
+ * P-100: home's queue — its rows, top first. Each open run is its own row (a routine may have several), when its
+ * routine can be read and the run has a place.
  */
 export function queueRuns(data: Data): RunState[] {
-  const one = new Map<Id, RunState>();
-  for (const r of [...openRuns(data)].sort(byTouch)) one.set(r.routineId, r);
-  return [...one.values()].filter((r) => !!readRoutine(data, r.routineId) && !!place(data, r)).sort(byQueue);
+  return [...openRuns(data)].filter((r) => !!readRoutine(data, r.routineId) && !!place(data, r)).sort(byQueue);
 }
 
 /**
@@ -2123,14 +2157,19 @@ function collectRound(data: Data, runId: Id, from: Frame[], level: number, env: 
 }
 
 /** Values added to a run's own (a new one past MAX_VALUES is left out: its step asks). */
-function addValues(data: Data, runId: Id, add: ValueEntry[]): Data {
+function addValues(data: Data, runId: Id, add: ValueEntry[], log?: Frame[]): Data {
   if (!add.length) return data;
   const raw = own(data.runs, runId)!;
   if (raw.values !== undefined && !Array.isArray(raw.values)) return data;
   const values: unknown[] = Array.isArray(raw.values) ? [...raw.values] : [];
   let n = readValues(values).length;
-  for (const e of add) if (n < MAX_VALUES && ++n) values.push(e);
-  return putRun(data, patched(raw, { values }));
+  let run = patched(raw, { values });
+  for (const e of add)
+    if (n < MAX_VALUES && ++n) {
+      values.push(e);
+      if (log) run = withValue(run, loggedValue(e, log, e.level));
+    }
+  return putRun(data, run);
 }
 
 // ───────── moving ─────────
@@ -2545,9 +2584,25 @@ function moved(data: Data, l: Loaded, to: { frames: Frame[]; popped?: Frame[]; a
   return done(next, { said: said ?? (names.length ? { kind: 'finished', names } : to.asking ? { kind: 'edge' } : undefined), ...(folded !== undefined && { folded }) });
 }
 
+/** B-20: the routines a run touched, root first then breadth first: its routine, the routines its levels are in, and every routine their rows call or hold. Each once. */
+function recordRoutines(data: Data, routineId: Id, frames: Frame[]): Routine[] {
+  const seen = new Set<Id>();
+  const out: Routine[] = [];
+  const queue: Id[] = [routineId, ...frames.map((f) => f.seq)];
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i];
+    const r = text(id) ? own(data.routines, id) : undefined;
+    if (!isObject(r) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(r);
+    for (const item of rawItems(r)) if (isItem(item) && isRef(item)) queue.push(item.ref);
+  }
+  return out;
+}
+
 /** The run ends: by Done at the top, or by itself. Its place stays as it was. */
 function end(data: Data, l: Loaded, by: 'done' | 'finished', env: Env, keepNote = false): Result {
-  const record = patched(l.raw, {
+  const ended = patched(l.raw, {
     ...(l.at.repaired && { frames: l.at.frames }),
     endedAt: env.now,
     endedBy: by,
@@ -2557,6 +2612,8 @@ function end(data: Data, l: Loaded, by: 'done' | 'finished', env: Env, keepNote 
     ...(!keepNote && { reason: undefined }),
     mode: undefined,
   });
+  // B-20: the record apart from the routine (a one-off task keeps none).
+  const record = readRoutine(data, l.run.routineId)?.task ? ended : withSnapshot(ended, recordRoutines(data, l.run.routineId, l.at.frames), keepNote ? l.raw.reason : undefined, env.now);
   const next = setStatus(putRun(data, record), l.run.id, undefined);
   return done(next, { said: { kind: 'ended', name: readRoutine(data, l.run.routineId)?.words ?? '' } });
 }
@@ -2564,12 +2621,12 @@ function end(data: Data, l: Loaded, by: 'done' | 'finished', env: Env, keepNote 
 function start(data: Data, routineId: Id, env: Env): Result {
   const s = readRoutine(data, routineId);
   if (!s || s.removedAt) return refuse(data, 'gone');
-  // Its tile reads Resume (or it was a double tap): one run of a routine at a time in this slice.
-  const had = openRuns(data).find((r) => r.routineId === routineId);
-  if (had) return { ...resume(data, had.id, env), runId: had.id };
   // Nothing to run yet (P-90): its Plan is where the first step is added; no run is made at the edge.
   const first = s.items[0];
   if (!first) return refuse(data, 'empty');
+  // A double tap: the run the last Start made is still the one running, so it answers again (no second run).
+  const made = lastStartedOf(data, routineId);
+  if (made) return done(data, { runId: made.id });
   const busy = runningElsewhere(data);
   if (busy) return refuse(data, 'running', { running: busy });
   const run: Run = {
@@ -2582,6 +2639,15 @@ function start(data: Data, routineId: Id, env: Env): Result {
     touchedAt: env.now,
   };
   return done(setStatus(putRun(data, run), run.id, 'running'), { runId: run.id });
+}
+
+/**
+ * The run of this routine that is running now, if any. Only one run runs at a time, so it is the one a
+ * repeated Start would otherwise duplicate. Other open runs of the routine do not count (they rest).
+ */
+function lastStartedOf(data: Data, routineId: Id): RunState | undefined {
+  const cur = currentRun(data);
+  return cur && cur.routineId === routineId && isRunning(data, cur) ? cur : undefined;
 }
 
 /** One thing runs at a time: what is running, for a start that is refused because of it. */
@@ -2650,7 +2716,7 @@ function pause(data: Data, runId: Id, why: string | undefined, env: Env): Result
   const l = load(data, runId);
   if (typeof l === 'string') return refuse(data, l);
   const reason = text(why) ? why.trim() || undefined : l.raw.reason;
-  return done(setStatus(putRun(data, patched(l.raw, { touchedAt: env.now, reason })), runId, 'paused'));
+  return done(setStatus(putRun(data, withNote(patched(l.raw, { touchedAt: env.now, reason }), l.raw.reason, text(reason) ? reason : undefined, env.now)), runId, 'paused'));
 }
 
 /** The reason edited in place: kept as typed (the field is bound to it); blank deletes it. Nothing else changes. */
@@ -2658,7 +2724,16 @@ function setReason(data: Data, runId: Id, typed: string): Result {
   const l = load(data, runId);
   if (typeof l === 'string') return refuse(data, l);
   const reason = text(typed) && typed.trim() ? typed : undefined;
-  return done(reason === l.raw.reason ? data : putRun(data, patched(l.raw, { reason })));
+  return done(reason === l.raw.reason ? data : putRun(data, withNote(patched(l.raw, { reason }), l.raw.reason, reason, typeof l.raw.touchedAt === 'string' ? l.raw.touchedAt : l.raw.startedAt)));
+}
+
+/** Execution_Label: tidied and capped at 60 characters; none (no field) when empty. Only this run is written. */
+function setLabel(data: Data, runId: Id, typed: string, env: Env): Result {
+  const l = load(data, runId);
+  if (typeof l === 'string') return refuse(data, l);
+  const label = tidy(typed).slice(0, 60).trim() || undefined;
+  if (label === l.raw.label) return done(data);
+  return done(putRun(data, patched(l.raw, { touchedAt: env.now, label })));
 }
 
 /** P-101 amendment (ruling 9): Start over at `level`. Its place: `moved` (as Jump to the start of a level), then the values inside it go. */
@@ -2715,7 +2790,7 @@ function next(data: Data, runId: Id, env: Env, owed?: Given[]): Result {
       add.push({ name, items: each.length ? each : [capValue(o.text)], level: scope, seq: l.at.frames[scope].seq, item: item.id, words: wordsOf(data, l.run, item), at: env.now });
     }
     if (add.length) {
-      const given = addValues(data, runId, add);
+      const given = addValues(data, runId, add, l.at.frames);
       const r = next(given, runId, env);
       return r.ok ? r : refuse(data, r.reason ?? 'cannot');
     }
@@ -2758,7 +2833,7 @@ function doneWith(data: Data, runId: Id, env: Env, whole?: true, owed?: { name: 
     if (after.values.some((v) => v.level === scope && v.seq === below[scope].seq && nameKey(v.name) === nameKey(name)) || add.some((a) => nameKey(a.name) === nameKey(name))) continue;
     add.push({ name, items: [capValue(o.text)], level: scope, seq: below[scope].seq, item: row.id, words: wordsOf(data, l.run, row), at: env.now });
   }
-  return { ...r, data: addValues(r.data, runId, add) };
+  return { ...r, data: addValues(r.data, runId, add, l.at.frames) };
 }
 
 function leaveLevel(data: Data, runId: Id, env: Env, whole?: true): Result {
@@ -3099,6 +3174,7 @@ export function editRoutine(data: Data, routineId: Id, edit: RoutineEdit, env: E
   const has = (id: Id) => s.items.some((i) => i.id === id);
   // P-99: a block's parts are steps, or steps broken down.
   if (s.any && ['addWait', 'addCall', 'addEach', 'addSlot', 'addAny', 'toCall', 'toWait', 'divider', 'repeat', 'rename', 'keptList'].includes(edit.kind)) return refuse(data, 'cannot');
+  if (edit.kind === 'moveTo' || edit.kind === 'nest' || edit.kind === 'group' || edit.kind === 'ungroup' || edit.kind === 'duplicate' || edit.kind === 'removeMany') return restructure(data, routine, s, edit, env);
   let after: Routine | undefined;
   /** P-103: the named routines this edit leaves nothing using — each gets its tile on home, in the same write. */
   let freed: Routine[] = [];
@@ -3284,7 +3360,8 @@ export function editRoutine(data: Data, routineId: Id, edit: RoutineEdit, env: E
     after = patched(routine, { words });
   } else {
     // Out of the lists. A run of it is ended or kept first (the confirm that reaches open runs is a later slice).
-    if (openRuns(data).some((r) => r.routineId === routineId)) return refuse(data, 'has-run');
+    const openCount = openRuns(data).filter((r) => r.routineId === routineId).length;
+    if (openCount > 0) return refuse(data, 'has-run', { openCount });
     after = patched(routine, { removedAt: env.now });
     // P-103: what only this routine (and its steps broken down) used is not left unreachable.
     freed = strandedBy(data, ownedFrom(data, routineId, true));
@@ -3292,6 +3369,191 @@ export function editRoutine(data: Data, routineId: Id, edit: RoutineEdit, env: E
   if (!after) return refuse(data, 'cannot');
   const next = putRoutine(data, after);
   return done(resettle(data, freed.reduce((d, r) => putRoutine(d, patched(r, { home: true })), next), env));
+}
+
+/** P-118: an item an In any order block takes as a part — a plain step, or a step broken down. */
+function partOk(data: Data, i: Item): boolean {
+  if (isRef(i)) {
+    const b = readRoutine(data, i.ref);
+    return !!b && !b.named && !b.each && !b.any && !b.task;
+  }
+  return isStep(i) && !slotOf(i);
+}
+
+/** P-118: why `items` of `from` cannot be put in `dest` (undefined: they can). */
+function cannotPut(data: Data, from: Seq, items: Item[], dest: Seq): Refusal | undefined {
+  if (dest.removedAt) return 'gone';
+  if (dest.task) return 'cannot';
+  // Only within one routine: its own steps and what they were broken into.
+  const a = ownersOf(data, from.id);
+  if (![...ownersOf(data, dest.id)].some((x) => a.has(x))) return 'cannot';
+  for (const i of items) {
+    // A block never goes inside itself.
+    if (isRef(i) && readRoutine(data, i.ref)?.named === false && bodyOf((x) => readRoutine(data, x), i.ref).some((b) => b.id === dest.id)) return 'cannot';
+    if (dest.any && !partOk(data, i)) return 'cannot';
+  }
+  return undefined;
+}
+
+/** `items` of `from` (as stored) taken out and put in `into`, after `after`. The caller has checked it. */
+function relocate(data: Data, from: Id, items: Item[], into: Id, after: Id | null | undefined): Data {
+  const raws = items.map((i) => rawItems(own(data.routines, from)!).find((x) => x === i || (isItem(x) && x.id === i.id)) as Item);
+  let d = data;
+  for (const i of items) {
+    const r = editItems(own(d.routines, from)!, readRoutine(d, from)!, { remove: i.id });
+    if (r) d = putRoutine(d, r);
+  }
+  let anchor = after;
+  for (const raw of raws) {
+    const r = editItems(own(d.routines, into)!, readRoutine(d, into)!, { insert: [raw, anchor] });
+    if (r) d = putRoutine(d, r);
+    anchor = raw.id;
+  }
+  return d;
+}
+
+/** P-118: copies of `items`, each with a new id; a step broken down (a block) with a copy of its own smaller steps, put in `next`. */
+function cloneItems(data: Data, raws: unknown[], env: Env, put: (r: Routine) => void, made = new Map<Id, Id>()): unknown[] {
+  return raws.map((raw) => {
+    if (!isItem(raw)) return raw;
+    const inner = isRef(raw) ? readRoutine(data, raw.ref) : undefined;
+    if (!isRef(raw) || !inner || inner.named) return { ...raw, id: env.id() };
+    if (made.has(raw.ref)) return { ...raw, id: env.id(), ref: made.get(raw.ref)! };
+    const id = env.id();
+    made.set(raw.ref, id);
+    const src = own(data.routines, raw.ref)!;
+    put(patched({ ...src, id, items: cloneItems(data, rawItems(src), env, put, made) }, { createdAt: env.now, ownerRunId: undefined, removedAt: undefined, draft: undefined }));
+    return { ...raw, id: env.id(), ref: id };
+  });
+}
+
+/**
+ * P-118: the edits that change how a sequence's steps nest — taken to another level (`moveTo`, `nest`), wrapped in a
+ * block (`group`), a block taken apart (`ungroup`), copied (`duplicate`) or removed together (`removeMany`). Each is one
+ * edit, so one Undo; every open run is kept standing as for any other (`resettle`).
+ */
+function restructure(data: Data, routine: Routine, s: Seq, edit: Extract<RoutineEdit, { kind: 'moveTo' | 'nest' | 'group' | 'ungroup' | 'duplicate' | 'removeMany' }>, env: Env): Result {
+  const routineId = s.id;
+  // The steps asked for, once each, in the order they stand.
+  const want = 'items' in edit ? new Set((Array.isArray(edit.items) ? edit.items : []).filter(text)) : new Set<Id>();
+  const picked = s.items.filter((i) => want.has(i.id));
+  if ('items' in edit) {
+    if (!want.size) return refuse(data, 'empty');
+    if (picked.length !== want.size) return refuse(data, 'no-such-step');
+  }
+  const put = (d: Data, r: Routine) => putRoutine(d, r);
+  if (edit.kind === 'removeMany') {
+    let r: Result = done(data);
+    for (const i of picked) {
+      r = editRoutine(r.data, routineId, { kind: 'remove', item: i.id }, env);
+      if (!r.ok) return refuse(data, r.reason ?? 'cannot');
+    }
+    return r;
+  }
+  if (edit.kind === 'moveTo') {
+    const into = edit.into ?? routineId;
+    const dest = readRoutine(data, into);
+    if (!dest) return refuse(data, 'gone');
+    const why = cannotPut(data, s, picked, dest);
+    if (why) return refuse(data, why);
+    if (typeof edit.after === 'string' && (!dest.items.some((x) => x.id === edit.after) || want.has(edit.after))) return refuse(data, 'no-such-step');
+    const next = relocate(data, routineId, picked, into, edit.after);
+    // Put back where it was: nothing changed.
+    if (into === routineId && JSON.stringify(rawItems(own(next.routines, into)!)) === JSON.stringify(rawItems(routine)) && own(next.routines, into)!.repeatFrom === routine.repeatFrom) return done(data);
+    return done(resettle(data, next, env));
+  }
+  if (edit.kind === 'nest') {
+    const inId = edit.in ?? routineId;
+    const holder = readRoutine(data, inId);
+    const target = holder?.items.find((i) => i.id === edit.under);
+    if (!holder || !target) return refuse(data, 'no-such-step');
+    if (want.has(target.id)) return refuse(data, 'cannot');
+    let d = data;
+    let into: Id;
+    if (isRef(target)) {
+      if (readRoutine(data, target.ref)?.named !== false) return refuse(data, 'cannot');
+      into = target.ref;
+    } else {
+      // A plain step that gives no name becomes a step broken down, the step's words its heading (the same item id).
+      if (!isStep(target) || slotOf(target) || outOf(target)) return refuse(data, 'cannot');
+      const block: Routine = { id: env.id(), words: target.text, named: false, createdAt: env.now, items: [] };
+      const { text: _words, ...rest } = target;
+      const row = editItems(own(data.routines, inId)!, holder, { set: [target.id, { ...rest, ref: block.id }] });
+      if (!row) return refuse(data, 'cannot');
+      d = putRoutine(putRoutine(data, block), row);
+      into = block.id;
+    }
+    const dest = readRoutine(d, into)!;
+    const why = cannotPut(d, s, picked, dest);
+    if (why) return refuse(data, why);
+    return done(resettle(data, relocate(d, routineId, picked, into, dest.items[dest.items.length - 1]?.id ?? null), env));
+  }
+  if (edit.kind === 'group') {
+    const as = edit.as;
+    const at = picked.map((i) => s.items.indexOf(i));
+    // The divider is between steps: grouping across it would move a step to the other side of it.
+    if (s.repeatFrom !== undefined && at.some((k) => k < s.repeatFrom!) && at.some((k) => k >= s.repeatFrom!)) return refuse(data, 'cannot');
+    let block: Routine;
+    const items = picked.map((i) => rawItems(routine).find((x) => isItem(x) && x.id === i.id));
+    if (as && 'step' in as) {
+      const words = tidy(as.step);
+      if (!words) return refuse(data, 'empty');
+      block = { id: env.id(), words, named: false, createdAt: env.now, items };
+    } else if (as && 'each' in as) {
+      const each = eachField(as.each);
+      const own_ = (as.each as { own?: unknown } | undefined)?.own;
+      if (!each || (own_ !== undefined && own_ !== 'asked' && own_ !== 'kept') || s.any) return refuse(data, 'cannot');
+      if (own_ && [...ownersOf(data, routineId)].some((id) => renameUses(data, id).has(nameKey(each.list)))) return refuse(data, 'same-name');
+      const header = own_ === 'kept' ? { ...each, kept: [] } : own_ === 'asked' ? { ...each, own: true } : each;
+      block = { id: env.id(), words: eachWords(each), named: false, createdAt: env.now, items, each: header };
+    } else if (as && 'any' in as && as.any === true) {
+      if (s.any || !picked.every((i) => partOk(data, i))) return refuse(data, 'cannot');
+      block = { id: env.id(), words: ANY_WORDS, named: false, createdAt: env.now, items, any: true };
+    } else return refuse(data, 'cannot');
+    // (A block inside an In any order block is a part: a step broken down, of steps.)
+    if (s.any && (!as || !('step' in as) || !picked.every((i) => partOk(data, i)))) return refuse(data, 'cannot');
+    const row = { id: env.id(), ref: block.id };
+    const first = picked[0].id;
+    const raw: unknown[] = [];
+    for (const x of rawItems(routine)) {
+      if (!isItem(x) || !want.has(x.id)) raw.push(x);
+      else if (x.id === first) raw.push(row);
+    }
+    const n = picked.length;
+    const from = s.repeatFrom !== undefined && at.every((k) => k < s.repeatFrom!) ? s.repeatFrom - n + 1 : s.repeatFrom;
+    return done(resettle(data, put(put(data, block), patched(routine, { items: raw, repeatFrom: from })), env));
+  }
+  if (edit.kind === 'ungroup') {
+    const row = s.items.find((i) => i.id === edit.item);
+    if (!row) return refuse(data, 'no-such-step');
+    const b = isRef(row) ? readRoutine(data, row.ref) : undefined;
+    if (!b || b.named || b.task) return refuse(data, 'not-a-routine');
+    // A divider inside it would have nowhere to go.
+    if (b.repeatFrom !== undefined) return refuse(data, 'cannot');
+    const lifted = b.items.filter((i) => !s.items.some((x) => x.id === i.id));
+    if (s.any && !lifted.every((i) => partOk(data, i))) return refuse(data, 'cannot');
+    const raw: unknown[] = [];
+    for (const x of rawItems(routine)) {
+      if (isItem(x) && x.id === row.id) raw.push(...rawItems(own(data.routines, b.id)!).filter((y) => isItem(y) && lifted.some((i) => i.id === y.id)));
+      else raw.push(x);
+    }
+    const k = s.repeatFrom;
+    const i = s.items.indexOf(row);
+    const n = lifted.length;
+    const from = n === 0 ? dividerAfterRemove(k, i, s.items.length - 1) : k !== undefined && k > i ? k + n - 1 : k;
+    return done(resettle(data, put(data, patched(routine, { items: raw, repeatFrom: from })), env));
+  }
+  // duplicate: right after the last of them.
+  let d = data;
+  const made = rawItems(routine).filter((x) => isItem(x) && want.has(x.id));
+  const copies = cloneItems(data, made, env, (r) => (d = putRoutine(d, r)));
+  const last = picked[picked.length - 1];
+  const at = s.items.indexOf(last) + 1;
+  const rawAt = at >= s.items.length ? rawItems(routine).length : rawItems(routine).indexOf(s.items[at]);
+  const raw = [...rawItems(routine)];
+  raw.splice(rawAt, 0, ...copies);
+  const from = s.repeatFrom !== undefined && at <= s.repeatFrom ? s.repeatFrom + copies.length : s.repeatFrom;
+  return done(resettle(d, putRoutine(d, patched(routine, { items: raw, repeatFrom: from })), env));
 }
 
 /**
@@ -3656,8 +3918,11 @@ function setValue(data: Data, runId: Id, typedName: string, typedText: string, i
   const fresh = !had;
   had ??= copied && { ...copied, level, seq: frames[level].seq };
   let values: unknown[];
+  let logged: (r: Run) => Run;
   if (!typed.trim()) {
     if (fresh) return done(data);
+    const gone = had!;
+    logged = (r) => withoutValue(r, loggedValue(gone, frames, level));
     values = stored.filter((v) => !mine(v));
   } else {
     if (fresh && readValues(stored).length >= MAX_VALUES) return refuse(data, 'cannot');
@@ -3689,8 +3954,9 @@ function setValue(data: Data, runId: Id, typedName: string, typedText: string, i
       }
     }
     if (!put) values.push(entry);
+    logged = (r) => withValue(r, loggedValue(entry, frames, level));
   }
-  return done(putRun(data, patched(l.raw, { values: values.length ? values : undefined })));
+  return done(putRun(data, logged(patched(l.raw, { values: values.length ? values : undefined }))));
 }
 
 /**
@@ -3835,6 +4101,8 @@ function verbOf(data: Data, verb: Verb, env: Env): Result {
       return pause(data, verb.runId, verb.reason, env);
     case 'reason':
       return setReason(data, verb.runId, verb.text);
+    case 'setLabel':
+      return setLabel(data, verb.runId, verb.label, env);
     case 'home':
       return home(data, verb.runId);
     case 'next':

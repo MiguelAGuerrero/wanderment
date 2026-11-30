@@ -141,7 +141,8 @@ for (const [label, size] of [
       // The block's ···: Add a step inside · Add a step after · Remove (no Edit: its words are the sentence).
       await p.more('For each concern in {concerns}').click();
       const menu = await sheet(page, 'go-plan-menu');
-      await expect(menu.locator('[role="menuitem"]:not([data-sr-close])')).toHaveText(size.width < 340 ? ['Add a step inside', 'Add a step after', 'Move up', 'Move down', 'Remove'] : ['Add a step inside', 'Add a step after', 'Remove']);
+      // (P-118, rewritten: the step menu gains Choose steps, Make it a smaller step / Take it out where they apply, and Duplicate.)
+      await expect(menu.locator('[role="menuitem"]:not([data-sr-close])')).toHaveText(size.width < 340 ? ['Add a step inside', 'Add a step after', 'Move up', 'Move down', 'Choose steps', 'Duplicate', 'Take it apart', 'Remove'] : ['Add a step inside', 'Add a step after', 'Choose steps', 'Duplicate', 'Take it apart', 'Remove']);
       await menu.getByRole('menuitem', { name: /^Add a step inside/ }).click();
       await expect(p.typed).toBeFocused();
       await p.typed.fill('Note one thing to try');

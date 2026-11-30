@@ -10,13 +10,24 @@
  *   the routine has no end (an "until I'm done" repeat at its top level), else **Finishing**. A routine with
  *   nothing going is on My routines, not home (its stored `home` flag is kept as it is and no longer read here).
  */
-import { callIO, isRunning, openRuns, readRoutine, readRun, Seq, view } from './run';
+import { tileLine } from './goText';
+import { callIO, isRunning, openRuns, readRoutine, readRun, RunState, Seq, view } from './run';
 import { homeShown, homeTiles, routineHue, Tile } from './runView';
 import { fold, tagKey, tagsOf, tagsWritable } from './tags';
-import { tileLine } from './goText';
 import { Data, emptyData, Id, Routine } from './types';
 
 export { addTags, fold, tagKey, tagsOf, tagsWritable, tidyTag } from './tags';
+
+/** One open execution of a routine, as My routines offers it. */
+export interface Execution {
+  runId: Id;
+  /** Its Execution_Label, if it has one. */
+  label?: string;
+  startedAt: string;
+  going?: string;
+  /** It is the one running. */
+  running?: boolean;
+}
 
 /** One row of My routines. */
 export interface RoutineRow {
@@ -32,10 +43,12 @@ export interface RoutineRow {
   asks: string[];
   /** No steps yet: there is nothing to start. */
   empty?: true;
-  /** Its run going, if any; `running`: that run is the one running. */
-  runId?: Id;
-  running?: boolean;
-  /** P-97 audit F5: its run going, in words — "running, at <step>", "paused at <step>", "waiting for <words> · since <day>". */
+  /**
+   * Every open execution of it, oldest first, each resumable on its own (none: nothing is going). `going` is that
+   * execution in words — "running, at <step>", "paused at <step>", "waiting for <words> · since <day>".
+   */
+  executions: Execution[];
+  /** P-97 audit F5: the execution in view in words (the one running, else the oldest): what the row says. */
   going?: string;
   /** P-97 audit F4: its stored tags are in a shape this version cannot keep: Tags… is not offered. */
   tagsLocked?: true;
@@ -62,8 +75,8 @@ function givesAndAsks(data: Data, s: Seq): { gives: string[]; asks: string[] } {
 
 /** My routines: every named routine that is not removed, A–Z. */
 export function myRoutines(data: Data): RoutineRow[] {
-  const going = new Map<Id, Id>();
-  for (const r of openRuns(data)) if (!going.has(r.routineId) || isRunning(data, r)) going.set(r.routineId, r.id);
+  const going = new Map<Id, RunState[]>();
+  for (const r of openRuns(data)) going.set(r.routineId, [...(going.get(r.routineId) ?? []), r]);
   const tiles = new Map(homeTiles(data).map((t) => [t.runId, t]));
   const said = (runId: Id): string | undefined => {
     const t = tiles.get(runId);
@@ -75,8 +88,14 @@ export function myRoutines(data: Data): RoutineRow[] {
     .map((id) => readRoutine(data, id))
     .filter((s): s is Seq => !!s && s.named && !s.removedAt)
     .map((s): RoutineRow => {
-      const runId = going.get(s.id);
-      const run = runId === undefined ? undefined : readRun(data, runId);
+      // Oldest first (by when started, then id, so the order never depends on how they were read).
+      const executions = (going.get(s.id) ?? [])
+        .slice()
+        .sort((a, b) => (a.startedAt < b.startedAt ? -1 : a.startedAt > b.startedAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        .map((r): Execution => {
+          return { runId: r.id, ...(r.label && { label: r.label }), startedAt: r.startedAt, ...(said(r.id) && { going: said(r.id) }), ...(isRunning(data, r) && { running: true as const }) };
+        });
+      const inView = executions.find((e) => e.running) ?? executions[0];
       return {
         routineId: s.id,
         name: s.words,
@@ -84,8 +103,8 @@ export function myRoutines(data: Data): RoutineRow[] {
         tags: tagsOf(data.routines[s.id].tags),
         ...givesAndAsks(data, s),
         ...(!s.items.length && { empty: true as const }),
-        ...(run && { runId: run.id, running: isRunning(data, run) }),
-        ...(run && said(run.id) && { going: said(run.id) }),
+        executions,
+        ...(inView?.going && { going: inView.going }),
         ...(!tagsWritable(data.routines[s.id].tags) && { tagsLocked: true as const }),
       };
     })

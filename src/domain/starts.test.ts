@@ -72,18 +72,36 @@ describe('“I’m going to…”', () => {
     expect(rows(maya(), 'apply to oldco')).toEqual([]);
   });
 
-  it('a tile with a run going is one row, to Resume (never also a Start row), and is found by the step it is at, its reason and what it waits for', () => {
+  it('a run going is a row to Resume, with a Start row after it for its routine (6.4); found by the step it is at, its reason and what it waits for', () => {
     const a = ok(maya(), { kind: 'start', routineId: 'acme' });
     let d = ok(a.data, { kind: 'pause', runId: a.runId!, reason: 'need the job ad open' }).data;
     expect(searchStarts(d, 'apply')[0]).toMatchObject({ kind: 'tile', words: 'Apply to Acme', action: 'resume', routineId: 'acme', runId: a.runId, first: true });
+    expect(rows(d, 'apply')).toEqual(['tile:Apply to Acme', 'routine:Apply to Acme', 'routine:Apply for a grant']);
     expect(rows(d, 'tailor')).toEqual(['tile:Apply to Acme']);
     expect(rows(d, 'job ad')).toEqual(['tile:Apply to Acme']);
     d = ok(d, { kind: 'next', runId: a.runId! }).data;
     expect(rows(d, 'reply')).toEqual(['tile:Apply to Acme']);
     expect(rows(d, 'tailor')).toEqual([]); // no longer the step it is at
-    // A routine not on home with a run going is a tile, not a routine row.
+    // A routine not on home with a run going is a tile to resume, and still a routine to start.
     const p = ok(ok(d, { kind: 'home', runId: a.runId! }).data, { kind: 'start', routineId: 'proof' });
-    expect(rows(p.data, 'proof')).toEqual(['tile:Proofread out loud']);
+    expect(rows(p.data, 'proof')).toEqual(['tile:Proofread out loud', 'routine:Proofread out loud']);
+    expect(searchStarts(p.data, 'proof').map((r) => r.action)).toEqual(['resume', 'start']);
+  });
+
+  it('a routine with two open runs: one resume row per run (found by label too) and exactly one start row; an idle routine keeps its single start tile', () => {
+    const a = ok(maya(), { kind: 'start', routineId: 'acme' });
+    let d = ok(ok(a.data, { kind: 'pause', runId: a.runId! }).data, { kind: 'setLabel', runId: a.runId!, label: 'Globex' }).data;
+    const b = ok(d, { kind: 'start', routineId: 'acme' });
+    d = b.data;
+    const found = searchStarts(d, 'acme');
+    expect(found.map((r) => [r.kind, r.action, r.runId])).toEqual([
+      ['tile', 'resume', b.runId],
+      ['tile', 'resume', a.runId],
+      ['routine', 'start', undefined],
+    ]);
+    expect(searchStarts(d, 'globex').map((r) => [r.action, r.runId])).toEqual([['resume', a.runId]]);
+    expect(rows(d, 'drawing')).toEqual(['tile:Practise drawing']);
+    expect(searchStarts(d, 'drawing')[0].action).toBe('start');
   });
 
   it('unnamed things you have done come after routines: found by their words, each distinct thing once (the newest), to start again', () => {
