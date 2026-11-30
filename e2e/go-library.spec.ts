@@ -167,16 +167,19 @@ for (const size of [
       await l.libraryTab.click();
       await l.row('Recall before you look').click();
       const s = await sheet(page, 'go-lib-sheet');
-      await expect(s.getByRole('heading', { level: 2 })).toHaveText('Recall before you look');
+      await expect(s.getByRole('heading', { level: 1 })).toHaveText('Recall before you look'); // (P-118, rewritten: level 1 — the preview is a page of its own.)
       await expect(s.getByTestId('go-lib-sheet-sig')).toHaveText('asks {material} · gives {faults}');
       await expect(s.getByTestId('go-lib-step')).toHaveText(['Put {material} out of sight', 'Write down everything you can recall of it', /^Check and mend/]);
       await expect(s.getByTestId('go-lib-with')).toHaveText(['with what I recalled as work', 'with {material} as standard', 'with from memory, with it out of sight again as rule']);
       // Read-only: no grips, menus or Add row — the only controls are the handle, Copy and Close.
-      await expect(s.getByRole('button')).toHaveText(['', 'Copy', 'Queue', 'Close']); // (P-117, rewritten: was ['', 'Copy', 'Close'] — ↑ Queue on a library row's preview, between Copy and Close.)
+      // (P-118, rewritten: was ['', 'Copy', 'Queue', 'Close'] with Close lowest — the preview is a pushed page: its way out
+      // is ← Back, top-left (no words: "Back"), above Copy and Queue.)
+      await expect(s.getByRole('button')).toHaveText(['', 'Copy', 'Queue']);
+      await expect(s.getByTestId('go-lib-close')).toHaveAccessibleName('Back');
       await expect(s.getByTestId('go-lib-copy')).toHaveAccessibleName('Copy Recall before you look');
       const copyBox = (await s.getByTestId('go-lib-copy').boundingBox())!;
       const closeBox = (await s.getByTestId('go-lib-close').boundingBox())!;
-      expect(closeBox.y).toBeGreaterThan(copyBox.y);
+      expect(closeBox.y).toBeLessThan(copyBox.y); // (P-118, rewritten: was greater — Back is top-left now.)
       await expect(s.getByTestId('go-lib-close')).toBeInViewport();
       await expect(s.getByText('PLAN', { exact: true })).toHaveCount(0);
       await expectRules(s, ['Copy Recall before you look']);

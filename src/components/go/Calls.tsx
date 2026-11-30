@@ -3,8 +3,9 @@
  *
  * - `CallLines`: under a call row's name in Plan — a `with …` line for each input (a target: it opens what fills
  *   it), and "gives {a}, {b}".
- * - `RoutinesSheet`: Add's "a routine" — the person's routines, A–Z, each with what it asks and gives; a tap adds it
- *   as a step (P-113: itself too); a refusal (a removed routine) is said in words.
+ * - `RoutinesSheet`: Add's "a routine" — P-118: a full-screen picker (✕ Close top-left, Find, Yours | Library) — the
+ *   person's routines, A–Z, each with what it asks and gives; a tap adds it as a step (P-113: itself too); a refusal (a
+ *   removed routine) is said in words.
  * - `BindSheet`: what fills one input — a name given above (`{y} as x`), typed words, or Ask when it runs.
  * - `InputsSheet`: Edit inputs on a call with more than one.
  * - `CopySheet`: Copy… on a routine's ··· — the name (suggested "<name> (copy)"), filled Copy; a name in use is refused.
@@ -21,7 +22,7 @@ import { isName, itemNameFor, MAX_NAME, MAX_VALUE, tidyName } from '@/domain/val
 
 import { Mark } from './marks';
 import { G, SP } from './tokens';
-import { Btn, Field, GrowField, Sheet, T } from './ui';
+import { Btn, Field, GrowField, Page, Sheet, T } from './ui';
 import { Gives } from './Values';
 
 /** A call input as its line reads it. */
@@ -67,38 +68,64 @@ export interface RoutineChoice {
  * don't have yet — a tap opens its preview, whose filled button is Copy and add (`onLibrary`).
  */
 export function RoutinesSheet({ names = [], onName, routines, library = [], onLibrary, error, onPick, onClose, fallback }: { names?: string[]; onName?: (name: string) => void; routines: RoutineChoice[]; library?: RoutineChoice[]; onLibrary?: (id: string) => void; error?: string; onPick: (routineId: string) => void; onClose: () => void; fallback: { current: unknown } }) {
+  // P-118: a full-screen picker (✕ Close top-left, always in view; was a sheet whose Close sat off-screen), with Find.
+  const [find, setFind] = useState('');
+  const q = fold(find);
+  const hit = (words: string) => !q || fold(words).includes(q);
+  const shownNames = names.filter((n) => hit(n));
+  const shownYours = routines.filter((r) => hit(r.name));
+  const shownLib = library.filter((r) => hit(r.name));
+  const none = !!q && !shownNames.length && !shownYours.length && !shownLib.length;
   return (
-    <Sheet title="Add a routine" onClose={onClose} testID="go-routines-sheet" fallback={fallback}>
+    <Page title="Add a routine" way="close" onClose={onClose} testID="go-routines-sheet" wayTestID="go-routines-sheet-close" fallback={fallback}>
+      <Field value={find} onChangeText={setFind} accessibilityLabel="Find a routine" placeholder="Find a routine" autoCapitalize="none" autoCorrect={false} returnKeyType="search" testID="go-routines-sheet-find" />
       {!!error && (
         <T color={G.err} accessibilityRole="alert" testID="go-routines-sheet-error">
           {`! ${error}`}
         </T>
       )}
-      {names.map((n, i) => (
-        <Btn key={`{${n}}`} kind="plain" mark="routine" label={`{${n}}`} spoken={`Add as a step: the routine in {${n}}`} onPress={() => onName?.(n)} testID="go-routines-sheet-name" dataSet={{ name: n, ...(i === 0 && { first: 'true' }) }} />
+      {shownNames.map((n, i) => (
+        <Btn key={`{${n}}`} kind="plain" mark="routine" label={`{${n}}`} spoken={`Add as a step: the routine in {${n}}`} onPress={() => onName?.(n)} testID="go-routines-sheet-name" dataSet={{ name: n, ...(i === 0 && !q && { first: 'true' }) }} />
       ))}
-      {library.length > 0 && (
-        <T bold role="heading" aria-level={3} accessibilityRole="header" testID="go-routines-sheet-heading">
+      {(library.length > 0 || routines.length > 0) && (
+        <T bold role="heading" aria-level={2} accessibilityRole="header" size={18} testID="go-routines-sheet-heading">
           Yours
         </T>
       )}
       {routines.length === 0 && !names.length && <T dim>No routines yet.</T>}
-      {routines.map((r, i) => (
-        <Btn key={r.routineId} kind="plain" mark="routine" label={r.line ? `${r.name} · ${r.line}` : r.name} spoken={`Add as a step: ${r.line ? `${r.name} · ${r.line}` : r.name}`} onPress={() => onPick(r.routineId)} testID="go-routines-sheet-row" dataSet={{ routine: r.routineId, ...(i === 0 && !names.length && { first: 'true' }) }} />
+      {!!q && routines.length > 0 && !shownYours.length && (
+        <T dim testID="go-routines-sheet-none">
+          None of yours match.
+        </T>
+      )}
+      {shownYours.map((r, i) => (
+        <Btn key={r.routineId} kind="plain" mark="routine" label={r.line ? `${r.name} · ${r.line}` : r.name} spoken={`Add as a step: ${r.line ? `${r.name} · ${r.line}` : r.name}`} onPress={() => onPick(r.routineId)} testID="go-routines-sheet-row" dataSet={{ routine: r.routineId, ...(i === 0 && !names.length && !q && { first: 'true' }) }} />
       ))}
-      {library.length > 0 && (
-        <T bold role="heading" aria-level={3} accessibilityRole="header" testID="go-routines-sheet-heading">
+      {shownLib.length > 0 && (
+        <T bold role="heading" aria-level={2} accessibilityRole="header" size={18} testID="go-routines-sheet-heading">
           Library
         </T>
       )}
-      {library.map((r) => {
+      {shownLib.map((r) => {
         const label = r.line ? `${r.name} · ${r.line}` : r.name;
         return <Btn key={r.routineId} kind="plain" mark="routine" label={label} spoken={`${label}, in the library: look before copying`} onPress={() => onLibrary?.(r.routineId)} testID="go-routines-sheet-lib" dataSet={{ lib: r.routineId }} />;
       })}
-      <Btn label="Close" onPress={onClose} />
-    </Sheet>
+      {none && (
+        <T dim testID="go-routines-sheet-nothing">
+          No routines match.
+        </T>
+      )}
+    </Page>
   );
 }
+
+/** Words compared for Find: without case or accents. */
+const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 
 /**
  * P-107: Add's "For each…" — a sentence per name given above, "photo in {photos}"; a tap makes the block (`onPick(list)`).

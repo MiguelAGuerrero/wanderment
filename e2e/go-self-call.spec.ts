@@ -150,13 +150,17 @@ for (const size of [
       await settled(page, 'routines').getByTestId('go-lib-row').filter({ has: page.getByTestId('go-lib-name').getByText('Find out ▢', { exact: true }) }).click();
       const s = await sheet(page, 'go-lib-sheet');
       await s.getByTestId('go-lib-copy').click();
-      const name = await sheet(page, 'go-lib-name-sheet');
-      await name.getByTestId('go-lib-name-field').fill('Find out about bees');
-      await name.getByTestId('go-lib-name-copy').click();
-      await expect(page.getByTestId('go-lib-name-sheet')).toHaveCount(0);
+      // (P-118, rewritten: a template's Copy… is New's wizard now, which fixes the routine's own question and makes the
+      // template's copy that calls itself under the name "Find out more" — that copy, as the library has it, is run here;
+      // the lines below that named "Find out about bees" name it.)
+      const name = await sheet(page, 'go-new-sheet');
+      await name.getByTestId('go-new-name').fill('Find out about bees');
+      await name.locator('[data-testid="go-new-start"][data-start="find"]').click();
+      await page.locator('[data-testid="go-compose"][data-settled="true"]').filter({ visible: true }).getByTestId('go-compose-out').click();
+      await expect(page.getByTestId('go-new-sheet')).toHaveCount(0);
       await settled(page, 'routines').getByRole('tab', { name: /Yours/ }).click();
-      await routines(page).more('Find out about bees').click();
-      await (await arrived(page, 'go-routine-menu')).getByRole('menuitem', { name: 'Start Find out about bees', exact: true }).click();
+      await routines(page).more('Find out more').click();
+      await (await arrived(page, 'go-routine-menu')).getByRole('menuitem', { name: 'Start Find out more', exact: true }).click();
       const r = runner(page);
       await expect(r.words).toHaveText('State what you think the answer to {question} is, and what would change your mind');
       await typeValue(page, 'question', 'Is honey worth it?');
@@ -173,21 +177,21 @@ for (const size of [
         await giveList(page, 'leads', items);
         await press(page, r.next);
         // On the call to itself, inside the for each.
-        await expect(r.words).toHaveText('Find out about bees');
+        await expect(r.words).toHaveText('Find out more'); // (P-118, rewritten: was "Find out about bees".)
         await press(page, r.stepIn);
       };
       await leads(['pricing', 'costs']);
       // Inside: the lead is the question — read in place, never asked again.
       await expect(r.words).toHaveText('State what you think the answer to pricing is, and what would change your mind');
       await expect(r.field('question')).toHaveCount(0);
-      await expect(r.context).toHaveText(/^Find out about bees ›\s*lead: pricing$/);
+      await expect(r.context).toHaveText(/^Find out more ›\s*lead: pricing$/); // (P-118, rewritten: was "Find out about bees".)
       await leads(['who sets prices']);
-      await expect(r.context).toHaveText(/^Find out about bees › lead: pricing ›\s*lead: who sets prices$/);
+      await expect(r.context).toHaveText(/^Find out more › lead: pricing ›\s*lead: who sets prices$/); // (P-118, rewritten: was "Find out about bees".)
       await leads(['the co-op board']);
       await expect(r.words).toHaveText('State what you think the answer to the co-op board is, and what would change your mind');
       await expect(r.field('question')).toHaveCount(0);
       // Three levels of it: the first, "…" (plain text, not a control), then the last two.
-      await expect(r.context).toHaveText(/^Find out about bees › … › lead: who sets prices ›\s*lead: the co-op board$/);
+      await expect(r.context).toHaveText(/^Find out more › … › lead: who sets prices ›\s*lead: the co-op board$/); // (P-118, rewritten: was "Find out about bees".)
       await expect(r.context.getByRole('button')).toHaveCount(0);
       await expect(r.stepOut).toHaveAccessibleName('Step out of lead: the co-op board');
       await rules(r.screen);
@@ -208,13 +212,13 @@ for (const size of [
       for (let k = 0; k < 40; k++) {
         const w = await r.words.innerText();
         if (/^State the answer to Is honey worth it\?/.test(w)) break;
-        if (w === 'Find out about bees') await press(page, r.stepIn);
+        if (w === 'Find out more') await press(page, r.stepIn); // (P-118, rewritten: was "Find out about bees".)
         else await press(page, r.next);
         // Below the first level the question is never asked.
-        if (!/^Find out about bees$/.test(await r.context.innerText())) await expect(r.field('question')).toHaveCount(0);
+        if (!/^Find out more$/.test(await r.context.innerText())) await expect(r.field('question')).toHaveCount(0); // (P-118, rewritten: was "Find out about bees".)
       }
       await expect(r.words).toHaveText(/^State the answer to Is honey worth it\?, from/);
-      await expect(r.context).toHaveText('Find out about bees');
+      await expect(r.context).toHaveText('Find out more'); // (P-118, rewritten: was "Find out about bees".)
       // What the leads gave stands here, to adjust into one answer.
       await expect(r.field('answer')).toContainText('the co-op board sets them yearly');
       await typeIn(page, 'answer', 'Yes, from the co-op');

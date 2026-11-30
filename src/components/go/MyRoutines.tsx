@@ -16,6 +16,7 @@ import { router, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { startOfLib } from '@/domain/composer';
 import { findLibrary, LibraryRow, libraryRows, librarySections } from '@/domain/library';
 import { allTags, findRows, myRoutines, RoutineRow, routineSections } from '@/domain/routines';
 import { callersOf, routineNamed } from '@/domain/run';
@@ -25,8 +26,7 @@ import { useStore } from '@/store/useStore';
 
 import { decorative } from '../a11y';
 import { copyName, CopySheet, removeBody } from './Calls';
-import { NewSheet } from './GoHome';
-import { LibraryRowView, LibrarySheet, TemplateCopySheet } from './Library';
+import { LibraryRowView, LibrarySheet } from './Library';
 import { Notice, useRunUndo } from './Notice';
 import { TagsSheet, tagWords } from './Tags';
 import { G, hueOf, SP, TARGET } from './tokens';
@@ -69,12 +69,10 @@ export function MyRoutines() {
   // (The library's routines carry no tags: a chosen tag leaves none of them.)
   const libShown = on.length ? [] : finding ? findLibrary(lib, find) : lib;
   const libSections = librarySections(libShown);
-  /** P-104: a library row's preview open; P-106: a template's Copy… (its Name). */
+  /** P-104: a library row's preview open (P-118: a page of its own). */
   const [previewing, setPreviewing] = useState<LibraryRow | null>(null);
-  const [namingCopy, setNamingCopy] = useState<LibraryRow | null>(null);
-  /** Each library row (focus comes back to it after Close and after Copy). */
+  /** Each library row. */
   const [libBodies] = useState<Record<string, unknown>>(() => ({}));
-  const backToRow = (id: string) => focusSoon({ current: libBodies[id] ?? null });
 
   // One thing runs at a time: while another run is running, Start and Resume here are unavailable.
   const now = leftOff(data);
@@ -86,7 +84,6 @@ export function MyRoutines() {
   const [removing, setRemoving] = useState<RoutineRow | null>(null);
   /** P-98: Copy… open on this routine. */
   const [copying, setCopying] = useState<RoutineRow | null>(null);
-  const [naming, setNaming] = useState(false);
   const [mores] = useState<Record<string, unknown>>(() => ({}));
   /** Each row's body (its Plan), by routine: where the focus goes after a Remove (P-97 audit F3). */
   const [bodies] = useState<Record<string, unknown>>(() => ({}));
@@ -111,16 +108,10 @@ export function MyRoutines() {
     if (did.ok && did.runId) return router.push(`/go/run/${did.runId}`);
     if (!did.ok && (did.reason === 'empty' || did.reason === 'asking')) toPlan(r);
   };
-  const create = (words: string) => {
-    const did = act().createRoutine(words);
-    if (!did.ok || !did.routineId) return;
-    setNaming(false);
-    router.push(`/go/routine/${did.routineId}?from=routines`);
-  };
 
   const can = useRunUndo();
   useKeys(
-    focused && !menu && !tagging && !removing && !naming && !copying && !previewing && !namingCopy,
+    focused && !menu && !tagging && !removing && !copying && !previewing,
     {
       'mod+z': () => {
         if (!can) return;
@@ -131,23 +122,7 @@ export function MyRoutines() {
     true,
   );
 
-  const layer = namingCopy ? (
-    // P-106: Copy… on a template — its name first; the copy and what it calls, one Undo.
-    <TemplateCopySheet
-      row={namingCopy}
-      fallback={title}
-      onClose={() => setNamingCopy(null)}
-      onCopy={(words) => {
-        const did = act().copyFromLibrary(namingCopy.id, words);
-        if (did.ok) {
-          const id = namingCopy.id;
-          setNamingCopy(null);
-          backToRow(id);
-        }
-        return did;
-      }}
-    />
-  ) : previewing ? (
+  const layer = previewing ? (
     <LibrarySheet
       row={previewing}
       mode="copy"
@@ -164,9 +139,11 @@ export function MyRoutines() {
         if (did.ok || did.reason === 'queued') setPreviewing(null);
       }}
       onCopy={() => {
-        if (previewing.template) {
-          setNamingCopy(previewing);
+        // P-118: a template's Copy… goes through New's wizard, on its start (its field started with the template's words).
+        const s = previewing.template ? startOfLib(previewing.id) : undefined;
+        if (s) {
           setPreviewing(null);
+          router.push(`/go/new?from=routines&start=${s.key}`);
           return;
         }
         // Copy closes the sheet and stays on the library (several can be copied in a row): its notice says it, with Undo.
@@ -185,8 +162,6 @@ export function MyRoutines() {
         return did;
       }}
     />
-  ) : naming ? (
-    <NewSheet onMake={create} onClose={() => setNaming(false)} fallback={newBtn} from="routines" />
   ) : tagging ? (
     <TagsSheet
       name={tagging.name}
@@ -403,7 +378,7 @@ export function MyRoutines() {
       </ScrollView>
       <Notice onUndone={() => focusOn(title)} />
       <View style={styles.foot}>
-        <Btn ref={newBtn} kind="filled" mark="add" label="New routine" onPress={() => setNaming(true)} size={18} testID="go-routines-new" />
+        <Btn ref={newBtn} kind="filled" mark="add" label="New routine" onPress={() => router.push('/go/new?from=routines')} size={18} testID="go-routines-new" />
       </View>
     </GoScreen>
   );

@@ -99,14 +99,13 @@ for (const size of [
       await settled(page, 'routines').getByTestId('go-lib-row').filter({ has: page.getByTestId('go-lib-name').getByText('Learn ▢', { exact: true }) }).click();
       let s = await sheet(page, 'go-lib-sheet');
       await expect(page.getByRole('dialog', { name: 'Learn blank', exact: true })).toBeVisible();
-      await expect(s.getByRole('heading', { level: 2 })).toHaveAccessibleName('Learn blank');
-      await expect(s.getByRole('heading', { level: 2 })).toHaveText('Learn ▢');
+      await expect(s.getByRole('heading', { level: 1 })).toHaveAccessibleName('Learn blank'); // (P-118, rewritten: level 1 — the preview is a page of its own now.)
+      await expect(s.getByRole('heading', { level: 1 })).toHaveText('Learn ▢'); // (P-118, rewritten: as above.)
       await expect(s.getByRole('region')).toHaveAccessibleName('Steps');
       await s.getByTestId('go-lib-copy').click();
-      s = await sheet(page, 'go-lib-name-sheet');
-      await expect(page.getByRole('dialog', { name: 'Learn blank', exact: true })).toBeVisible();
-      await expect(s.getByRole('heading', { level: 2 })).toHaveAccessibleName('Learn blank');
-      await expect(s.getByRole('region')).toHaveAccessibleName('Your copy');
+      // (P-118, rewritten: was the Copy… name sheet, also "Learn blank" — a template's Copy… is New's wizard now, on its start.)
+      s = await sheet(page, 'go-new-sheet');
+      await expect(s.getByTestId('go-new-name')).toHaveValue('Learn ');
       const names = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"], [role="heading"], [role="region"]')].map((e) => e.getAttribute('aria-label') ?? ''));
       expect(names.filter((n) => n.includes('▢'))).toEqual([]);
     });
@@ -117,13 +116,15 @@ for (const size of [
       await page.goto('./go');
       await openRoutines(page);
       await settled(page, 'routines').getByRole('tab', { name: 'Library', exact: true }).click();
-      await settled(page, 'routines').getByTestId('go-lib-row').filter({ has: page.getByTestId('go-lib-name').getByText('Learn ▢', { exact: true }) }).click();
+      await settled(page, 'routines').getByTestId('go-lib-row').filter({ has: page.getByTestId('go-lib-name').getByText('Make a decision', { exact: true }) }).click(); // (P-118, rewritten: was Learn ▢ — see below.)
       await (await sheet(page, 'go-lib-sheet')).getByTestId('go-lib-copy').click();
-      const s = await sheet(page, 'go-lib-name-sheet');
-      await s.getByTestId('go-lib-name-field').fill('Practise at the edge');
-      await s.getByTestId('go-lib-name-copy').click();
-      await expect(s.getByTestId('go-lib-name-error')).toHaveText('! A routine already uses that name');
-      await expect(page.getByTestId('go-lib-name-sheet')).toBeVisible();
+      // (P-118, rewritten: was Learn ▢'s Copy… name sheet with "Practise at the edge" — a template's Copy… is New's wizard on
+      // its start, which names Learn's copies "Learn …"; Make a decision's copy takes the words as typed, and it brings "Weigh the options".)
+      const s = await sheet(page, 'go-new-sheet');
+      await s.getByTestId('go-new-name').fill('Weigh the options');
+      await s.locator('[data-testid="go-new-start"][data-start="decide"]').click();
+      await expect(s.getByTestId('go-new-taken')).toHaveText('! A routine already uses that name');
+      await expect(page.getByTestId('go-new-sheet')).toBeVisible();
       expect((await exported(page)).routines).toEqual(before.routines);
     });
 

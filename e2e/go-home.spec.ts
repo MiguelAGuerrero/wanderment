@@ -202,7 +202,7 @@ test('P-95 (2): New asks for the name in a sheet of its own; Plan there makes th
   const h = home(page);
   await h.screen.getByTestId('go-new').click();
   let sheet = await arrived(page, 'go-new-sheet');
-  await expect(sheet.getByRole('heading', { level: 2 })).toHaveText('New routine');
+  await expect(sheet.getByRole('heading', { level: 1 })).toHaveText('New routine'); // (P-118, rewritten: level 1 — New is a screen of its own, its title in the bar.)
   const name = sheet.getByTestId('go-new-name');
   await expect(name).toHaveAccessibleName('What do you want to do?'); // (P-114, rewritten: was 'Name' — the question is the field's label.)
   await expect(name).toBeFocused();
@@ -235,6 +235,7 @@ test('P-95 (2): New asks for the name in a sheet of its own; Plan there makes th
   await sheet.getByTestId('go-new-name').press('Enter');
   await expect(page.getByTestId('go-compose-question')).toBeVisible();
   await page.getByTestId('go-compose-skip').click();
+  await page.locator('[data-testid="go-compose"][data-settled="true"]').getByTestId('go-compose-open').click(); // (P-118, rewritten: Skip the rest is the wizard's review — then Open in Plan.)
   await expect(plan(page).title).toHaveText('Bake bread');
   await plan(page).home.click();
   // P-97 (was: 6 tiles): New makes the routine only, so home is as it was; both are on My routines.

@@ -821,7 +821,8 @@ export function Plan({ runId, routineId, inSeq, fromRun, fromList, at }: { runId
         // (F-2, audit F9: nothing was copied — the field is as it was, "@…" and all.)
         const typed = libAdd.typed;
         setLibAdd(null);
-        if (!typed) return;
+        // (P-118: a pushed page over the picker — Back is to the picker it came from.)
+        if (!typed) return setMenu({ addRoutine: true });
         if (typed.was) setTyping({ ...typed.was, text: typed.text });
         else setAdding(typed.text);
       }}

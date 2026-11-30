@@ -216,16 +216,16 @@ routines in their own words — and runs them with the person, one small step at
   the web a new tab with `noopener`, never the app's own window — and the run stays exactly where it is. Seen in
   three spots: **under Plan's heading**, after the tags, the names in a line (the link mark, then "Design doc ·
   The brief · Sketchbook"), wrapping, each a full target — an address opens ("Open Design doc, notion.so"), words
-  open the Places sheet at that row ("Sketchbook, left shelf"); **on a home tile**, one mark-only door (the link
+  open Places at that row ("Sketchbook, left shelf"); **on a home tile**, one mark-only door (the link
   mark, "Places for <routine>") in its foot after Resume and Plan, before ···, only when the routine has places — it
   opens the same list to open, nothing to edit; **in the runner's pull-up panel**, under what it holds, "Places"
   (inside a routine used as a step: the run's first routine's, then "Places in <routine>"). Never on the runner's
-  face. The **Places sheet** (Plan's routine ··· → **Places…**, named routines): "Places for <name>", rows of name
+  face. **Places** *(P-118: a pushed page, ← Back top-left, so a row's ··· menu opens over a page, never over a sheet; was the Places sheet)* (Plan's routine ··· → **Places…**, named routines): "Places for <name>", rows of name
   and host (or words), each row's ··· an anchored menu — **Change** · **Move up** · **Move down** · a line ·
   **Remove** (red); **+ Add a place** opens Name and Where in place with the filled **Add** (Change: **Keep**) and
-  Cancel; **Close** lowest *(F-2: Where has one line under it, "A web address, or where it is in words"; the tile's
+  Cancel; ← Back its way out *(F-2: Where has one line under it, "A web address, or where it is in words"; the tile's
   door says "Change these in Plan", and places saved in a newer version's shape "Saved by a newer version of the
-  app: read only here")*. Every change is one Plan edit, said in the sheet ("Added / Changed / Moved / Removed
+  app: read only here")*. Every change is one Plan edit, said on the page ("Added / Changed / Moved / Removed
   “<place>”") with its Undo and ×, its Undo also in the routine's menu and Ctrl/⌘+Z. Copy copies places. **Typed
   addresses** *(journey 4)*: each http(s) address in the step's words, a value in play or the pause note gets an
   **"Open <host>"** row in the panel (and, for a value, in the value sheet); the words themselves stay words. The
@@ -352,19 +352,36 @@ paused** — nothing else: Plan is a view, not a state, and "planning" is never 
   "Your routines will be here.", and + New is its one action; *(P-97)* with routines and nothing going, "Nothing
   going.", with My routines and + New. Home has **no title in words** (a heading for
   screen readers says "Home") and **no "I'm going to…" prompt**. **+ New** is the right side door: **New
-  makes the routine only** — no run until Start — in a sheet of its own ("New routine") *(P-114, B-19 slice 1; was: a Name
-  field and **Plan** filled)*: the field labelled **"What do you want to do?"** (placeholder "learn to play piano"), then the five
-  **starts** — the library's templates, in one fixed order, each with its line: Work it out "figure it out as you go", Make it
-  "something to build or finish", Learn it "something to get better at", Find out "a question to answer", Decide "a choice to
-  make" — the one the first words point to filled (nothing recognised: Work it out; Return takes it), then **Start from
-  scratch** (New as it was: the empty routine and its Plan with the open row focused) and Close. A start copies its template
-  under a name made from what was typed ("Make a zine about my street", "Learn to play piano"), in Edit, in one write with one
-  Undo ("Made “X”"); a name in use is refused there ("! A routine already uses that name"). Make it and Work it out then open
-  the **composer** (`/go/compose/<id>`): Plan's band and look, one question with its field, and "So far" — the routine as it
-  stands, read-only; **Continue** (filled) writes the answer into the routine's draft at once, in the person's words (several
-  lines: a list kept in the routine); **Skip the rest** (the right side door) and ⌂ Home keep what is typed; it ends in Plan in
-  Edit, the draft unsaved, with "Made “X”" and its Undo. Never from the runner; not remembered (its address opens the routine's
-  Plan). *(P-116, B-19 slice 2: was "Learn it, Find out and Decide go straight to Plan for now".)* Every start asks; where an
+  makes the routine only** — no run until Start. *(P-118, the owner 2026-11-28: "I actually thought like a step wizard of
+  sorts"; "Yes, build the wizard"; "Plain dots". Was P-114/P-116: a sheet of its own with the starts, then the composer in
+  Plan's look with "So far" under each question.)* New is **one full-screen step wizard** (`/go/new`, then
+  `/go/compose/<id>?at=<n>` per question and `?at=review`), **each screen a history entry** — the browser's (and the
+  system's) Back steps back through them as the wizard's Back does. **The bar, on every screen:** **✕** (Close, top-left: back
+  to where New was opened — home, or My routines; nothing is made until a start is chosen), the title **"New routine"**,
+  and **plain dots** at the right, one per screen (the first, each question shown, the review), this one filled; a screen
+  reader hears "Question 2 of 4" (the review: "Review") — never a number on screen. A follow-up comes into the count once
+  its list is typed. **The first screen:** the heading and field label **"What do you want to do?"** (placeholder **"e.g. learn
+  to play piano"**, dimmer than typed words: an example, never read as an answer), then the five **starts** as full-width
+  cards, each its name and its line — Work it out "figure it out as you go", Make it "something to build or finish", Learn
+  it "something to get better at", Find out "a question to answer", Decide "a choice to make" — the one the first words
+  point to filled (nothing recognised: Work it out; Return takes it), then **Start from scratch**, link-style (New as it
+  was: the empty routine and its Plan with the open row focused). **The cards always respond:** with nothing typed they are
+  said unavailable (`aria-disabled`, never `disabled`) and a tap focuses the field *from the tap* (so a phone raises its
+  keyboard) and says one line, **"Say what you want to do first"**; Start from scratch and Return the same. A start copies its
+  template under a name made from what was typed ("Make a zine about my street", "Learn to play piano"), in Edit, in one
+  write with one Undo ("Made “X”"); a name in use is refused there ("! A routine already uses that name"), and **every
+  refusal is said** in one line under the field (reconnecting, a newer version's data, an answer that could not be kept).
+  **Then one question per screen**: the routine's name (dim), the question as the heading, its field (or a follow-up's two
+  answers), **Back** (left) · **Skip the rest** (right), and **Continue** (filled, lowest). Continue writes the answer into the
+  routine's draft at once, in the person's words (several lines: a list kept in the routine). **Back keeps what was typed on
+  every screen**; an answer changed after Back **replaces** what it wrote (the draft goes back to where that answer began,
+  and the answers after it are asked afresh — nothing is ever made twice); unchanged, it and every answer after it stand.
+  **Back to the first screen takes the routine back whole** (the start's Undo), keeping the words typed. **The review**
+  ("So far" as the last screen): the routine's name, "Look it over in Plan, then Save it.", the routine as it stands in
+  **plain words** (a name read as "the option", "For each option", no braces, no "gives"), Back, and the filled **Open in
+  Plan** — Plan in Edit with the draft unsaved, "Made “X”" with its Undo; Back from that Plan is where New was opened. Skip
+  the rest goes to the review; ✕ mid-way keeps what is built (its notice there, with the Undo). Never from the runner; not
+  remembered (a question's address, reloaded, opens the routine's Plan). Every start asks; where an
   answer is a list, a plain follow-up may come next — "Is that all of them, or will you find more as you go?" (**That's all** ·
   **I'll find more**: whether the loop keeps its step that adjusts the list), "Try each of these, or pick one now?" (**Try
   each** · **Pick one now**) — its two answers outlined under the question, none filled, no Continue. Under Learn it, an empty
@@ -404,7 +421,7 @@ paused** — nothing else: Plan is a view, not a state, and "planning" is never 
   routines, with its steps." — *P-98:* and, for one used as a step, "“<caller>” uses it as a step; there it will
   read “(removed)”." — then "Removed “<name>”" with Undo, here). Tapping a row opens its Plan, whose way out, top-left in
   Home's place, reads **← My routines** and goes back there. **+ New routine** is the one filled button, lowest
-  (New's own sheet; its Plan comes back here). With no routines: "No routines yet."; with nothing matching: "No
+  (New's wizard, *P-118*; its ✕ and its Plan come back here). With no routines: "No routines yet."; with nothing matching: "No
   routines match." and Clear.
 - **The library** *(built, P-104 / P-105 / P-106; B-17)*: methods and templates that ship with the app
   (`src/domain/libraryContent.ts`, in the export format, read through the import check; house style and citations:
@@ -413,17 +430,19 @@ paused** — nothing else: Plan is a view, not a state, and "planning" is never 
   Library: rows under headings — the name, then one short line on what it is for beside its signature ("asks
   {material} · gives {faults}"); spoken "<name>, <line>, <signature>, in the library" (or "yours"; "Learn ▢" is
   "Learn blank"). Find with text shows both under "Yours" and "Library" headings (names only). A row opens a
-  **preview sheet** (read-only rows; filled **Copy** — **Copy…** for a template, **Open yours** for a name already
-  theirs — then **Close**, both pinned). Copy brings what it calls, by name (theirs where they have that name), in one
+  **preview page** *(P-118: a pushed page, ← Back top-left; was a sheet)* (read-only rows; filled **Copy** — **Copy…** for a
+  template, **Open yours** for a name already theirs — pinned lowest). Copy brings what it calls, by name (theirs where they have that name), in one
   write: "Copied “X”" / "… and what it calls", one Undo; it stays on the library. *(F-2)* When it uses a routine of the
   person's own by name, the notice says so: "…, which uses your “Check and mend”" — from Plan's Copy and add too (then
-  it is shown, not quiet). A template's **Copy…** asks a name
-  (the field starts "Learn "; a name in use — *F-2:* or the name of a routine the copy brings with it — "! A routine
-  already uses that name", nothing written). *(F-2)* The sheets' titles are spoken "Learn blank"; the preview's
-  scrolling part is "Steps". The tab list moves by ←/→ (one Tab stop, the chosen tab). A for each's own kept list is
+  it is shown, not quiet). A template's **Copy…** *(P-118; was a sheet asking only a name)* goes **through New's wizard on that template's start**:
+  that start is the filled card whatever the words point to, and the field starts with the template's own words where it
+  has some ("Learn ", "Find out ", "Make "; Make a decision and Work it out as you go: empty) — those words alone are not yet
+  something to do; a name in use — *F-2:* or the name of a routine the copy brings with it — "! A routine
+  already uses that name", nothing written. *(F-2)* The preview's title is spoken "Learn blank"; its scrolling part is
+  "Steps". The tab list moves by ←/→ (one Tab stop, the chosen tab). A for each's own kept list is
   the routine's, never one of its asks. In Plan, only
   when summoned: "@" lists up to three library methods under **Library**, after **Yours**; Add's "a routine" lists
-  them under a Library heading; a library row opens the preview with **Copy and add** (one Plan edit: no notice,
+  them under a Library heading; a library row opens the preview with **Copy and add** (*P-118:* its ← Back returns to the picker it came from) (one Plan edit: no notice,
   one Undo in the routine's menu). Return in the field never picks a library row; the runner's giving fields list
   Yours only. A copy is an ordinary routine: no badge, no link back; an app update never changes it.
 - **Nothing is created or started without a tap.** Typing starts nothing until a row is chosen
@@ -537,7 +556,9 @@ paused** — nothing else: Plan is a view, not a state, and "planning" is never 
   Break it down** (not on a step that gives a name) **· Gives…** *(P-96)* **·** a line **· Remove** (red,
   last); a wait from an earlier build has **Make it a step** in Gives…' place; a routine used as a step
   *(P-98)*, **Open** (its Plan) · **Edit inputs** · Add a step after · Remove. *(P-98)* The "Add a step" row has
-  **A routine** beneath its field (not while there is almost no room: the keyboard up, large text), a sheet of the
+  **A routine** beneath its field (not while there is almost no room: the keyboard up, large text), *(P-118: a
+  full-screen picker — ✕ Close top-left, always in view; **Find**; **Yours** | **Library** headings; was a sheet whose
+  Close sat off-screen)* the
   person's routines, A–Z with what each asks and gives *(P-108: after the names given above, each a routine row
   `▤ {name}`)* — and *(P-107)* **For each…** beside it *(P-108: always; was once the routine gives a name)* (see **For
   each**); and **"@"** at a word's start there lists the routines
@@ -690,8 +711,28 @@ Dark. Pixel accents with a programmatic feel: a pixel font for screen titles onl
 hard shadows. The person's words are in a clean sans face (IBM Plex Sans; the owner may overrule the
 font — B-11 §10). A routine's colour is the colour of its tile and its note. *(P-102)* A ··· (Plan's, and a
 home tile's) opens a small menu anchored to it; pickers and forms
-(Gives…, the value and entry sheets, Pause, New) are bottom sheets; a notice with Undo follows what loses or reshapes something (see Safeguards); a centred dialog appears only when an
-action reaches beyond the screen.
+(Gives…, the value and entry sheets, Pause) are bottom sheets; a notice with Undo follows what loses or reshapes something (see Safeguards); a centred dialog appears only when an
+action reaches beyond the screen. *(P-118: New is no longer a sheet — see below.)*
+
+**Which container each surface uses, and why** *(P-118; the owner 2026-11-28: "drawers instead of, like, dialogues or
+whole page pop-ups … needs to be assessed for UI best practices"; the audit `.polish/product/ui-containers-audit.md`, from
+Apple's HIG, Material 3 and NN/g)*. The test: **a short task about something already on screen is a sheet; a flow, a
+destination or a long pick is a whole page; a decision that reaches beyond the screen is a centred dialog; actions about
+one control are its anchored menu.** Never a modal on a modal.
+- **Full-screen step wizard** — **New** (and a template's Copy…): a multistep flow with the keyboard up; one step per
+  screen, a progress cue, Back that keeps answers, a clear exit (✕), a review at the end (HIG Modality: full screen for
+  multistep tasks; M3 full-screen dialogs; NN/g Wizards).
+- **Full-screen picker** (✕ Close top-left, always in view) — **Add a routine** (Plan's "A routine"): a long, searchable
+  list is not a short task, and its Close must never sit off-screen (HIG Sheets; NN/g bottom sheets).
+- **Pushed page** (← Back top-left, the browser's Back closes it) — **the library preview** (content to read and judge, with
+  one primary action pinned lowest), **Places** (a list to add to, change, reorder and remove: a destination, and its row
+  menus must not stack on a sheet), and as before **Plan**, **My routines**, **Settings**, **Jump to…**.
+- **Bottom sheet** — Gives…, the value sheet, the entry sheet, the list sheet, For each…, Tags, Copy… (own routine), the
+  pause note, In any order (a tile's), Edit words, the bind / Inputs of / owed sheets: short, scoped tasks about what is on
+  screen (HIG Sheets; M3 bottom sheets).
+- **Persistent bottom panel** — the runner's pull-up panel: supplementary, beside the note (M3 standard bottom sheet).
+- **Centred dialog** — the confirms (Remove a routine, End this run, Start over, Save over a change made elsewhere).
+- **Anchored menu** — every ···.
 
 ## One copy at a time (web, P-29)
 - A page holds the data only while it's visible. A page that doesn't hold it (coming back to a tab,

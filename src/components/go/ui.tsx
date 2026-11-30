@@ -641,6 +641,94 @@ export function Sheet({ title, onClose, children, confirm, testID, fallback, ine
   );
 }
 
+interface PageProps {
+  /** Its heading (level 1: it is the page) and its name. */
+  title: string;
+  /** How the title is spoken when its words hold a mark ("Learn blank"); absent: the title. */
+  spoken?: string;
+  onClose: () => void;
+  /**
+   * P-118: 'back' — a pushed page (← Back, top-left: the library preview, Places); 'close' — a full-screen picker
+   * (✕ Close, top-left: Add a routine).
+   */
+  way?: 'back' | 'close';
+  /** The way out's spoken name, when it says more ("Back to Plan"). */
+  waySpoken?: string;
+  children: ReactNode;
+  /** Controls pinned under what scrolls (the preview's Copy). */
+  foot?: ReactNode;
+  testID?: string;
+  /** The way out's test id. */
+  wayTestID?: string;
+  /** Web: where focus goes when it closes, if what opened it is gone. */
+  fallback?: { current: unknown };
+  /** A menu of its own is open over it: Esc and Back are the menu's, and nothing here can be reached until it closes. */
+  inert?: boolean;
+  /** With a `foot`, the name of what scrolls ("Steps"). */
+  bodyLabel?: string;
+}
+
+/**
+ * P-118 (the owner, 2026-11-28: "drawers instead of … whole page pop-ups"; the containers audit): a whole page over
+ * the screen — a destination or a long pick, never a short task (those stay sheets). Its way out is top-left and always
+ * in view (← Back for a pushed page, ✕ Close for a picker), its title the page's heading, what it holds scrolls under
+ * it, and its forward controls are pinned lowest. Esc and Back (the browser's, Android's) close it; it takes the focus
+ * (the control marked `data-first`, else the heading) and gives it back to what opened it. The screen beneath can't be
+ * reached while it is open (pass it as `GoScreen`'s `layer`). Nothing moves: `data-moving` is always "false".
+ */
+export function Page({ title, spoken, onClose, way = 'back', waySpoken, children, foot, testID, wayTestID, fallback, inert, bodyLabel }: PageProps) {
+  const box = useRef<ViewRef>(null);
+  const heading = useRef<TextRef>(null);
+  useBackCloses(!inert, onClose);
+  useKeys(!inert, { Escape: onClose }, true);
+  useLayoutEffect(() => {
+    const el = box.current as unknown as HTMLElement | null;
+    if (!WEB || !el || typeof el.setAttribute !== 'function') return;
+    if (inert) el.setAttribute('inert', '');
+    else el.removeAttribute('inert');
+  }, [inert]);
+  useEffect(() => {
+    if (!WEB) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const el = box.current as unknown as HTMLElement | null;
+    const first = el?.querySelector<HTMLElement>('[data-first="true"]');
+    (first ?? (heading.current as unknown as HTMLElement | null))?.focus();
+    return () => {
+      setTimeout(() => {
+        if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected) return;
+        if (opener?.isConnected && opener !== document.body) opener.focus();
+        else focusOn(fallback);
+      }, 0);
+    };
+    // Once, for the life of the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <View
+      ref={box}
+      testID={testID}
+      role="dialog"
+      aria-modal
+      aria-label={spoken ?? title}
+      accessibilityViewIsModal
+      {...{ dataSet: { moving: 'false', page: way } }}
+      style={[StyleSheet.absoluteFill, styles.page]}>
+      <View style={styles.bar}>
+        <Btn kind="plain" mark={way === 'back' ? 'back' : 'close'} spoken={waySpoken ?? (way === 'back' ? 'Back' : 'Close')} onPress={onClose} style={styles.square} testID={wayTestID} />
+        <View style={styles.barTitle}>
+          <T ref={heading} role="heading" aria-level={1} accessibilityRole="header" bold size={20} style={NO_RING} {...(spoken !== undefined && spoken !== title && { 'aria-label': spoken, accessibilityLabel: spoken })} {...(WEB && ({ tabIndex: -1 } as object))}>
+            {title}
+          </T>
+        </View>
+      </View>
+      <ScrollView style={styles.flex} contentContainerStyle={styles.pageBody} keyboardShouldPersistTaps="handled" {...(WEB && !!foot && ({ tabIndex: 0, 'aria-label': bodyLabel ?? spoken ?? title, role: 'region' } as object))}>
+        {children}
+      </ScrollView>
+      {!!foot && <View style={styles.pageFoot}>{foot}</View>}
+    </View>
+  );
+}
+
 type Box = { x: number; y: number; width: number; height: number };
 /** Where a view is in the window (web and native alike: RN-web's host refs measure too). */
 const measure = (el: unknown) =>
@@ -894,6 +982,10 @@ export const styles = StyleSheet.create({
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
   sheetBody: { paddingHorizontal: SP.s3, paddingTop: SP.s2, paddingBottom: SP.s2, gap: SP.s2 },
   sheetFoot: { paddingHorizontal: SP.s3, paddingTop: SP.s2, gap: SP.s2, borderTopWidth: 1, borderTopColor: G.line },
+  // P-118: a whole page over the screen (its own bar, what scrolls, its foot).
+  page: { backgroundColor: G.bg, zIndex: 10 },
+  pageBody: { paddingHorizontal: SP.s3, paddingTop: SP.s2, paddingBottom: SP.s3, gap: SP.s2 },
+  pageFoot: { paddingHorizontal: SP.s3, paddingTop: SP.s2, paddingBottom: SP.s3, gap: SP.s2, borderTopWidth: 1, borderTopColor: G.line },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.s2 },
   // P-102: the anchored menu — barely dimmed beneath; a box with the hard shadow, at its button.
   menuLayer: { zIndex: 10 },

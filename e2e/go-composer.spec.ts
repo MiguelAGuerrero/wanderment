@@ -8,6 +8,10 @@
  *
  * P-116 (B-19 slice 2): Learn it, Find out and Decide ask their questions, with Journey 3's plain follow-ups; each of its
  * *Done when* lines is a test below (marked "P-116 Done when N"), at both sizes.
+ *
+ * P-118: New and the composer are one full-screen step wizard (first screen, one question per screen, a review with
+ * "Open in Plan"); the lines changed for it are marked "(P-118, rewritten: …)". Its own *Done when* lines are in
+ * e2e/go-wizard.spec.ts. Both specs also run as an iPhone with touch (playwright.config.ts, project "iphone").
  */
 import { AxeBuilder } from '@axe-core/playwright';
 import { Locator, Page } from '@playwright/test';
@@ -81,15 +85,15 @@ const composer = (page: Page) => {
   const screen = settled(page, 'compose' as never);
   return {
     screen,
-    title: screen.getByRole('heading', { level: 1 }),
+    title: screen.getByTestId('go-compose-name'), // (P-118, rewritten: was the H1 — the wizard's H1 is "New routine"; the routine's name is the line above the question.)
     question: screen.getByTestId('go-compose-question'),
     choice: (label: string) => screen.getByTestId('go-compose-choice').filter({ hasText: label }),
     field: screen.getByTestId('go-compose-field'),
     go: screen.getByTestId('go-compose-continue'),
     skip: screen.getByTestId('go-compose-skip'),
     out: screen.getByTestId('go-compose-out'),
-    soFar: screen.getByRole('heading', { level: 2, name: 'So far' }),
-    words: screen.getByTestId('go-compose-words'),
+    words: screen.getByTestId('go-compose-words'), // (P-118, rewritten: "So far" is the review screen now — its rows.)
+    open: screen.getByTestId('go-compose-open'),
     said: screen.getByTestId('go-compose-said'),
   };
 };
@@ -100,6 +104,12 @@ async function compose(page: Page, typed: string, start: 'make' | 'work' | 'lear
   await s.start(start).click();
   await expect(composer(page).question).toBeVisible();
   return composer(page);
+}
+/** P-118: the last question answered (or Skip the rest) lands on the review; its Open in Plan is Plan in Edit, as the composer ended. */
+async function openInPlan(page: Page) {
+  const c = composer(page);
+  await expect(c.open).toBeVisible();
+  await c.open.click();
 }
 /** The routine stored under `name` (from the export), with its for each blocks' kept lists. */
 async function storedRoutine(page: Page, name: string) {
@@ -151,11 +161,11 @@ for (const size of [
       const s = await openNew(page);
       await expect(s.sheet.getByTestId('go-new-ask')).toHaveText('What do you want to do?');
       await expect(s.field).toHaveAccessibleName('What do you want to do?');
-      await expect(s.field).toHaveAttribute('placeholder', 'learn to play piano');
+      await expect(s.field).toHaveAttribute('placeholder', 'e.g. learn to play piano'); // (P-118, rewritten: was 'learn to play piano' — it read like typed words.)
       await expect(s.field).toBeFocused();
       await expect(s.starts).toHaveCount(5);
       for (const [i, [label, line]] of STARTS.entries()) await expect(s.starts.nth(i)).toHaveText(`${label} ${line}`);
-      // Nothing typed: nothing can be made (every start and Start from scratch unavailable).
+      // Nothing typed: nothing can be made (every start and Start from scratch unavailable — P-118: said so, aria-disabled, and still answering a tap: e2e/go-wizard.spec.ts).
       for (let i = 0; i < 5; i++) await expect(s.starts.nth(i)).toBeDisabled();
       await expect(s.scratch).toBeDisabled();
       // Words it does not recognise: none of the four is marked; Work it out is the one filled button.
@@ -178,7 +188,7 @@ for (const size of [
         await s.field.fill(typed);
         await expect(s.marked).toHaveAttribute('data-start', key);
       }
-      await expect(page).toHaveURL(/\/go\/?$/);
+      await expect(page).toHaveURL(/\/go\/new$/); // (P-118, rewritten: was /go — New is a screen of its own; nothing made, still on it.)
       // Return takes the filled start (UI audit 2).
       await s.field.fill('make a zine');
       await s.field.press('Enter');
@@ -192,17 +202,15 @@ for (const size of [
       await expect(c.question).toHaveText('What is the zine about your street for?');
       await expect(c.field).toHaveAccessibleName('What is the zine about your street for?');
       await expect(c.field).toBeFocused();
-      await expect(c.soFar).toBeVisible();
-      // The routine as it stands, in the library's words until answered.
-      await expect(c.words.first()).toHaveText('State who it is for and what it should do for them');
+      // (P-118, rewritten: was "So far" under the question, in the library's words — it is the review screen now, checked there.)
+      await expect(c.words).toHaveCount(0);
       await expect(c.screen.getByRole('button', { name: /^(Next|Done|Start)/ })).toHaveCount(0);
       await expectSizes(page, c.screen, 1);
       await noSerious(page);
       await c.field.fill('so neighbours notice the street');
       await c.go.click();
       await expect(c.question).toHaveText('How will you know it’s done?');
-      await expect(c.words.first()).toHaveText('so neighbours notice the street');
-      await expect(c.said).toHaveText('Added “so neighbours notice the street”');
+      await expect(c.said).toHaveText('Added “so neighbours notice the street”'); // (P-118, rewritten: the answer as the first step is checked on the review.)
       await c.field.fill('12 pages\nprinted\nleft at five doors');
       await c.go.click();
       await expect(c.question).toHaveText('What are a few ways you could make it?');
@@ -213,6 +221,10 @@ for (const size of [
       // (P-116, rewritten: was straight to Plan — the ways are a list, so the plain follow-up comes first; Try each keeps them.)
       await expect(c.question).toHaveText('Try each of these, or pick one now?');
       await c.choice('Try each').click();
+      // (P-118, rewritten: was Plan at once — the review first: the answers in the routine, in plain words; then Open in Plan.)
+      await expect(c.words.first()).toHaveText('so neighbours notice the street');
+      await expect(c.words.filter({ hasText: /^photocopy$/ })).toHaveCount(1);
+      await openInPlan(page);
       // Plan, in Edit, the answers an unsaved draft; "Made “…”" with its Undo.
       const p = plan(page);
       await expect(p.title).toHaveText('Make a zine about my street');
@@ -248,6 +260,7 @@ for (const size of [
       // At the first question, nothing answered.
       let c = await compose(page, 'a quilt', 'make');
       await c.skip.click();
+      await openInPlan(page); // (P-118, rewritten: Skip the rest is the review, then Open in Plan.)
       let p = plan(page);
       await expect(p.title).toHaveText('Make a quilt');
       await expect(p.save).toBeVisible();
@@ -264,6 +277,7 @@ for (const size of [
       await expect(c.question).toHaveText('What comes after that, if you know?');
       await c.field.fill('pick a template');
       await c.skip.click();
+      await openInPlan(page); // (P-118, rewritten: Skip the rest is the review, then Open in Plan.)
       p = plan(page);
       await expect(p.title).toHaveText('Redo my CV');
       await expect(p.screen.getByText('list my last three jobs', { exact: true })).toBeVisible();
@@ -313,6 +327,7 @@ for (const size of [
       await openGo(page);
       const again = await compose(page, 'a kite', 'make');
       await again.skip.click();
+      await openInPlan(page); // (P-118, rewritten: Skip the rest is the review, then Open in Plan.)
       await expect(plan(page).notice).toContainText('Made “Make a kite”');
       await plan(page).undo.click();
       await expect(settled(page, 'home')).toBeVisible();
@@ -325,6 +340,7 @@ for (const size of [
       await c.field.fill('for the street');
       await c.go.click();
       await c.skip.click();
+      await openInPlan(page); // (P-118, rewritten: Skip the rest is the review, then Open in Plan.)
       const p = plan(page);
       await expect(p.cancel).toBeVisible();
       await p.cancel.click();
@@ -372,7 +388,7 @@ for (const size of [
       await s.field.fill('redo my CV');
       await s.start('work').click();
       const c = composer(page);
-      await expect(c.out).toHaveAccessibleName('Back to My routines');
+      await expect(c.out).toHaveAccessibleName('Close'); // (P-118, rewritten: was "Back to My routines" — the wizard's ✕, top-left, goes back there.)
       await c.out.click();
       await expect(routines(page).row('Redo my CV')).toHaveCount(1);
       await expect(routines(page).notice).toContainText('Made “Redo my CV”');
@@ -391,8 +407,7 @@ for (const size of [
       await c.field.fill('draw a hand from memory');
       await c.go.click();
       await expect(c.question).toHaveText('What parts of drawing hands could you practise on their own?');
-      await expect(c.words.first()).toHaveText('draw a hand from memory');
-      await c.field.fill('proportions\nfingers');
+      await c.field.fill('proportions\nfingers'); // (P-118, rewritten: the aim as the first step is checked on the review.)
       await c.go.click();
       await expect(c.said).toHaveText('Added 2 parts');
       await expect(c.question).toHaveText('Is that all of them, or will you find more as you go?');
@@ -400,6 +415,9 @@ for (const size of [
       await expect(c.question).toHaveText('Is there anything to study as well?');
       await c.field.fill('anatomy of the hand');
       await c.go.click();
+      // (P-118, rewritten: was Plan at once — the review first, then Open in Plan.)
+      await expect(c.words.first()).toHaveText('draw a hand from memory');
+      await openInPlan(page);
       const p = plan(page);
       await expect(p.title).toHaveText('Learn drawing hands');
       await expect(p.save).toBeVisible();
@@ -436,6 +454,7 @@ for (const size of [
         await c.choice(label).click();
         await expect(c.question).toHaveText('Is there anything to study as well?');
         await c.skip.click();
+        await openInPlan(page); // (P-118, rewritten: Skip the rest is the review, then Open in Plan.)
         await savePlan(page);
         const b = await storedBody(page, typed === 'the guitar' ? 'Learn the guitar' : 'Learn drawing hands');
         expect(b.kept[0]).toEqual(['chords', 'strumming']);
@@ -450,6 +469,7 @@ for (const size of [
       await expect(c.said).toHaveText('Added 2 places to look');
       await expect(c.question).toHaveText('Is that all of them, or will you find more as you go?');
       await c.choice('That’s all').click();
+      await openInPlan(page); // (P-118, rewritten: the last answer is the review, then Open in Plan.)
       await savePlan(page);
       const b = await storedBody(page, 'Find out why my mixes sound thin');
       expect(b.kept).toEqual([['a mixing book', 'the forum']]);
@@ -470,6 +490,7 @@ for (const size of [
       await expect(c.question).toHaveText('Is there anything to study as well?');
       // Nothing typed, Continue: Study is left out, said, and it ends in Plan.
       await c.go.click();
+      await openInPlan(page); // (P-118, rewritten: the last answer is the review, then Open in Plan.)
       await expect(plan(page).title).toHaveText('Learn to play piano');
       await expect(plan(page).screen.getByText('Study', { exact: true })).toHaveCount(0);
       await savePlan(page);
@@ -486,6 +507,7 @@ for (const size of [
       await expect(d.question).toHaveText('Is there anything to study as well?');
       await d.field.fill('the subjunctive');
       await d.go.click();
+      await openInPlan(page); // (P-118, rewritten: the last answer is the review, then Open in Plan.)
       await savePlan(page);
       b = await storedBody(page, 'Learn Spanish');
       expect(b.parts).toEqual(['Study', 'Use it']);
@@ -501,11 +523,13 @@ for (const size of [
       await c.field.fill('the low end is cut');
       await c.go.click();
       await expect(c.question).toHaveText('Where would you look first?');
-      await expect(c.words.first()).toHaveText('the low end is cut');
-      await expect(c.words.nth(1)).toHaveText('Find what bears on it');
       await expectSizes(page, c.screen, 1);
       await noSerious(page);
       await c.skip.click();
+      // (P-118, rewritten: was "So far" under the question — the review shows the routine as it stands.)
+      await expect(c.words.first()).toHaveText('the low end is cut');
+      await expect(c.words.nth(1)).toHaveText('Find what bears on it');
+      await openInPlan(page);
       await savePlan(page);
       // Started: the first step is the guess; the step that read {question} says "it" and asks nothing.
       await plan(page).forward.click();
@@ -528,6 +552,7 @@ for (const size of [
       await c.field.fill('money\ntime with family');
       await expectSizes(page, c.screen, 1);
       await c.go.click();
+      await openInPlan(page); // (P-118, rewritten: the last answer is the review, then Open in Plan.)
       await savePlan(page);
       const b = await storedBody(page, 'Decide whether to take the contract job');
       const choose = b.calls.find((i) => b.data.routines[i.ref!]?.words === 'Choose')!;
@@ -546,6 +571,7 @@ for (const size of [
       await expect(c.screen.getByTestId('go-compose-choice')).toHaveText(['Try each', 'Pick one now']);
       await expectSizes(page, c.screen, 0);
       await c.choice('Pick one now').click();
+      await openInPlan(page); // (P-118, rewritten: the last answer is the review, then Open in Plan.)
       await savePlan(page);
       const b = await storedBody(page, 'Make a kite');
       expect(b.kept).toEqual([]);

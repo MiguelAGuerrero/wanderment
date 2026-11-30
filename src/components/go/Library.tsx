@@ -4,14 +4,11 @@
  * - `LibraryRowView`: a library row — one target: its name, then its one line on what it is for beside its signature
  *   (what it asks and hands back), wrapping whole. Spoken "<name>, <line>, <signature>, in the library" (or "yours");
  *   "Learn ▢" is spoken "Learn blank".
- * - `LibrarySheet`: the preview — a tall sheet over the list (not Plan: no PLAN, no grips, menus or Add row). The steps
- *   as read-only rows; pinned lowest but one the one filled button — **Copy**, **Copy…** (a template: it asks a name
- *   first), **Open yours** (the person has it: nothing is copied) or, from Plan, **Copy and add** — and **Close**
- *   lowest.
- * - `TemplateCopySheet`: Copy… on a template — titled with its name, a Name field started with its stem ("Learn "),
- *   **Copy** filled once a name is typed; a name in use is refused here and nothing is overwritten.
+ * - `LibrarySheet`: the preview — P-118: a pushed page over the list (not Plan: no PLAN, no grips, menus or Add row),
+ *   ← Back top-left. The steps as read-only rows; pinned lowest the one filled button — **Copy**, **Copy…** (a template:
+ *   P-118, it goes through New's wizard on its start — was a sheet asking a name), **Open yours** (the person has it:
+ *   nothing is copied) or, from Plan, **Copy and add**.
  */
-import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { libraryPreview, LibraryRow, PreviewRow } from '@/domain/library';
@@ -19,7 +16,7 @@ import { libraryPreview, LibraryRow, PreviewRow } from '@/domain/library';
 import { decorative } from '../a11y';
 import { Mark } from './marks';
 import { G, SP, TARGET } from './tokens';
-import { Btn, Field, Sheet, T, ViewRef } from './ui';
+import { Btn, Page, T, ViewRef } from './ui';
 import { Gives } from './Values';
 
 /** A library row's signature: "asks {material} · gives {faults}". */
@@ -102,30 +99,33 @@ function PreviewLine({ r }: { r: PreviewRow }) {
 }
 
 /**
- * The preview sheet. `mode` 'copy' (My routines): Copy, Copy… or Open yours; 'add' (Plan's "@" and Add's "a routine"):
- * Copy and add. Nothing here is a button but the two at the foot.
+ * The preview — P-118: a pushed page (← Back top-left, its steps to read, the one filled button pinned lowest), no
+ * longer a sheet. `mode` 'copy' (My routines): Copy, Copy… (a template: it goes through New's wizard, on its start) or
+ * Open yours; 'add' (Plan's "@" and Add's "a routine"): Copy and add. Nothing here is a button but its way out and the
+ * controls at the foot.
  */
 /** P-117: `onQueue` — ↑ Queue (My routines' library): the method copied (or theirs by its name) and its next step put on home's queue. */
-export function LibrarySheet({ row, mode, onCopy, onOpenYours, onQueue, onClose, fallback }: { row: LibraryRow; mode: 'copy' | 'add'; onCopy: () => void; onOpenYours?: () => void; onQueue?: () => void; onClose: () => void; fallback: { current: unknown } }) {
+export function LibrarySheet({ row, mode, onCopy, onOpenYours, onQueue, onClose, fallback, backTo }: { row: LibraryRow; mode: 'copy' | 'add'; onCopy: () => void; onOpenYours?: () => void; onQueue?: () => void; onClose: () => void; fallback: { current: unknown }; backTo?: string }) {
   const steps = libraryPreview(row.id);
   const sig = librarySignature(row);
   const yours = mode === 'copy' && !!row.yours;
   const label = mode === 'add' ? 'Copy and add' : yours ? 'Open yours' : row.template ? 'Copy…' : 'Copy';
   const spoken = mode === 'add' ? `Copy and add ${row.spoken}` : yours ? `Open yours: ${row.spoken}` : `${row.template ? 'Copy…' : 'Copy'} ${row.spoken}`;
   return (
-    <Sheet
+    <Page
       title={row.name}
       spoken={row.spoken}
       bodyLabel="Steps"
       onClose={onClose}
+      waySpoken={backTo ? `Back to ${backTo}` : undefined}
       testID="go-lib-sheet"
+      wayTestID="go-lib-close"
       fallback={fallback}
       foot={
         <>
           <Btn kind="filled" label={label} spoken={spoken} onPress={yours ? onOpenYours : onCopy} size={18} testID="go-lib-copy" />
           {/* (P-117: not for a template that asks its name first — Copy… is its way in.) */}
           {mode === 'copy' && onQueue && (yours || !row.template) && <Btn mark="up" label="Queue" spoken={`Queue ${row.spoken}`} onPress={onQueue} testID="go-lib-queue" />}
-          <Btn label="Close" onPress={onClose} testID="go-lib-close" />
         </>
       }>
       <T dim testID="go-lib-sheet-for">
@@ -141,56 +141,7 @@ export function LibrarySheet({ row, mode, onCopy, onOpenYours, onQueue, onClose,
           <PreviewLine key={i} r={r} />
         ))}
       </View>
-    </Sheet>
-  );
-}
-
-/** Copy… on a template: its name, started with the stem; Copy once a name is typed; a name in use refused, in words. */
-export function TemplateCopySheet({ row, onCopy, onClose, fallback }: { row: LibraryRow; onCopy: (words: string) => { ok: boolean; reason?: string }; onClose: () => void; fallback: { current: unknown } }) {
-  const [words, setWords] = useState(row.stem);
-  const [taken, setTaken] = useState(false);
-  const typed = words.trim().replace(/\s+/g, ' ');
-  const ready = !!typed && (!row.stem.trim() || typed !== row.stem.trim());
-  const copy = () => {
-    if (!ready) return;
-    const did = onCopy(typed);
-    setTaken(!did.ok && did.reason === 'same-name');
-  };
-  return (
-    <Sheet
-      title={row.name}
-      spoken={row.spoken}
-      bodyLabel="Your copy"
-      onClose={onClose}
-      testID="go-lib-name-sheet"
-      fallback={fallback}
-      foot={
-        <>
-          <Btn kind="filled" label="Copy" spoken={ready ? `Copy as ${typed}` : 'Copy'} disabled={!ready} onPress={copy} size={18} testID="go-lib-name-copy" />
-          <Btn label="Close" onPress={onClose} testID="go-lib-name-close" />
-        </>
-      }>
-      <Field
-        value={words}
-        onChangeText={(t) => {
-          setWords(t);
-          setTaken(false);
-        }}
-        accessibilityLabel="Name"
-        placeholder="A name for your copy"
-        maxLength={200}
-        submitBehavior="submit"
-        returnKeyType="done"
-        onSubmitEditing={copy}
-        testID="go-lib-name-field"
-        {...{ dataSet: { first: 'true' } }}
-      />
-      {taken && (
-        <T color={G.err} accessibilityRole="alert" testID="go-lib-name-error">
-          ! A routine already uses that name
-        </T>
-      )}
-    </Sheet>
+    </Page>
   );
 }
 

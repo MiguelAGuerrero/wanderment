@@ -17,8 +17,8 @@
  * Decide's {decision} are what was typed (the name says it; the steps say "it"): never asked again when run. Under Learn
  * it, an empty answer about parts or topics leaves that part (Practise, Study) out of the routine.
  */
-import { beginDraft, DraftResult, draftData, draftEdit } from './draft';
-import { copyFromLibrary } from './library';
+import { beginDraft, draftBackTo, DraftResult, draftData, draftEdit } from './draft';
+import { copyFromLibrary, library, libraryPreview, PreviewRow } from './library';
 import { bindingsOf, callIO, editRoutine, Env, isRef, isStep, Item, outOf, readRoutine, RoutineEdit, routineNamed, slotOf } from './run';
 import { Data, Id } from './types';
 import { composedName, joinItems, madeThing, nameKey, parseWords, partsOf, renameIn, startObject, StartKey, typedLine, whatFor } from './values';
@@ -472,7 +472,17 @@ export function beginCompose(data: Data, start: StartKey, typed: string, env: En
  * person's words, a list kept in the routine. Nothing typed: nothing changes. Refused whole if any edit is (then nothing
  * is written).
  */
-export function composeAnswer(data: Data, rootId: Id, start: StartKey, ask: Ask['key'], text: string, env: Env): DraftResult {
+/**
+ * P-118 (the wizard's Back): `from` — the draft's length when this question was first answered: the draft is taken back
+ * to it first (that answer and every one after it go), in the same write, so an answer changed after Back replaces the
+ * one it had and a list is never added twice.
+ */
+export function composeAnswer(data: Data, rootId: Id, start: StartKey, ask: Ask['key'], text: string, env: Env, from?: number): DraftResult {
+  if (from !== undefined) {
+    const back = draftBackTo(data, rootId, from);
+    if (!back.ok) return back;
+    data = back.data;
+  }
   const w = new Into(data, rootId, env);
   const one = typedLine(text);
   const lines = linesOf(text);
@@ -535,4 +545,84 @@ export function addedWords(ask: Ask, text: string): string {
   const [one, more] = COUNTED[ask.key] ?? ['step', 'steps'];
   if (!n) return ask.leavesOut && LEFT_OUT[ask.key] ? `Left out ${LEFT_OUT[ask.key]}` : '';
   return `Added ${n} ${n === 1 ? one : more}`;
+}
+
+// ───────── P-118: the wizard (New as one full-screen flow of screens) ─────────
+
+/** The start a library template is (its Copy… goes through the wizard on that start), if it is one. */
+export const startOfLib = (libId: Id): Start | undefined => STARTS.find((s) => s.lib === libId);
+/** What the wizard's field starts with for a template's Copy…: its own stem ("Learn "), or nothing (Decide, Work it out). */
+export const templateStem = (s: Start): string => library().defs.find((d) => d.id === s.lib)?.template?.stem ?? '';
+
+/**
+ * The questions the wizard shows for `start`, in order (indexes into its asks), given the answers typed so far (by
+ * index): a follow-up is shown only once the answer before it holds a list (as `nextAsk` goes) — one not answered yet
+ * holds none, so its follow-up comes into the count as the list is typed.
+ */
+export function shownAsks(start: Start, answers: Readonly<Record<number, string | undefined>>): number[] {
+  const out: number[] = [];
+  start.asks.forEach((a, i) => {
+    if (!a.choices || linesOf(answers[i - 1] ?? '').length) out.push(i);
+  });
+  return out;
+}
+
+/**
+ * The wizard's plain dots (the owner: "Plain dots"): one per screen — the first ("What do you want to do?"), each
+ * question shown, and the review — and which is this one (0-based). `at`: 'new' (the first screen), an ask's index, or
+ * 'review'. `spoken`: for a screen reader only, "Question 2 of 4" (the review: "Review"); never shown.
+ */
+export function wizardDots(start: Start, answers: Readonly<Record<number, string | undefined>>, at: 'new' | 'review' | number): { total: number; current: number; spoken: string } {
+  const shown = shownAsks(start, answers);
+  // (A screen the count does not hold — a follow-up reached and then its list cleared — still has its own dot.)
+  if (typeof at === 'number' && !shown.includes(at)) {
+    shown.push(at);
+    shown.sort((a, b) => a - b);
+  }
+  const questions = 1 + shown.length;
+  const total = questions + 1;
+  const current = at === 'new' ? 0 : at === 'review' ? total - 1 : 1 + shown.indexOf(at);
+  return { total, current, spoken: at === 'review' ? 'Review' : `Question ${current + 1} of ${questions}` };
+}
+
+/** One row of the review screen, in plain words: no braces, no "gives". */
+export interface ReviewRow {
+  depth: number;
+  kind: PreviewRow['kind'];
+  words: string;
+  /** A call: the words it was given, as typed ("with 12 pages and printed as tests"). */
+  with?: string[];
+}
+
+const DETERMINERS = new Set(['the', 'a', 'an', 'each', 'this', 'that', 'your', 'my', 'every']);
+/** A step's words with each `{name}` read as "the name" (or just "name" after "the", "each", …); literal braces single. */
+export function plainWords(text: string): string {
+  let out = '';
+  for (const p of parseWords(text)) {
+    if (p.kind === 'text') out += p.text;
+    else {
+      const before = out.trimEnd().split(/\s+/).pop()?.toLowerCase() ?? '';
+      out += DETERMINERS.has(before) ? p.name : `the ${p.name}`;
+    }
+  }
+  return out;
+}
+
+/**
+ * P-118: the routine as it stands (its draft), as the wizard's last screen reads it ("So far" became this review): the
+ * library preview's rows in plain words — a step's names as words, a for each as "For each <item>", a routine row as
+ * "the <name>", a call with only the words typed into it.
+ */
+export function reviewRows(view: Data, routineId: Id): ReviewRow[] {
+  return libraryPreview(routineId, { data: view, defs: [] }).map((r) => {
+    const base = { depth: r.depth, kind: r.kind };
+    if (r.kind === 'step') return { ...base, words: plainWords(r.words) };
+    if (r.kind === 'each') return { ...base, words: r.words.replace(/\s+in\s+\{[^{}]*\}\s*$/, '') };
+    if (r.kind === 'slot') return { ...base, words: plainWords(r.words) };
+    if (r.kind === 'call') {
+      const typed = (r.with ?? []).filter((w) => !/[{}]/.test(w));
+      return { ...base, words: r.words, ...(typed.length && { with: typed }) };
+    }
+    return { ...base, words: r.words };
+  });
 }

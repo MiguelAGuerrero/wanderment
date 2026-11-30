@@ -6,7 +6,7 @@ import { Settings } from '@/domain/migrate';
 import { LogInput, logActivity, newId } from '@/domain/model';
 import { activePart, ChunkGiven, currentRun, holdsLockedParts, place, editRoutine, Given, isRunning, JumpTo, ListRef, readRoutine, readRun, Refusal, Result, RoutineEdit, routineNamed, runVerb, Verb } from '@/domain/run';
 import { copiedWords, Copied, copyAndAdd, copyFromLibrary, library, usesYour } from '@/domain/library';
-import { beginDraft, cancelDraft, draftEdit, draftOf, DraftResult, hasChanges, saveDraft as saveTheDraft, undoDraftStep } from '@/domain/draft';
+import { beginDraft, cancelDraft, draftBackTo, draftEdit, draftOf, DraftResult, hasChanges, saveDraft as saveTheDraft, undoDraftStep } from '@/domain/draft';
 import { Acted, alreadyQueued, noticeFor, runnerView, whatChanged } from '@/domain/runView';
 import { Ask, beginCompose, composeAnswer, StartKey } from '@/domain/composer';
 import { Data, emptyData, Id, Run } from '@/domain/types';
@@ -365,7 +365,14 @@ interface State {
    * P-114: one answer of the composer written into the routine's draft at once (as `openInEdit` writes its edits: the Undo
    * slot is left as it is, so the start's Undo still takes the whole routine away). Refused whole if any edit is.
    */
-  composeAnswer: (routineId: Id, start: StartKey, ask: Ask['key'], text: string) => Did;
+  composeAnswer: (routineId: Id, start: StartKey, ask: Ask['key'], text: string, from?: number) => Did;
+  /** P-118 (the wizard's Back): the routine's draft taken back to its first `length` edits (what later answers wrote goes). */
+  composeBackTo: (routineId: Id, length: number) => Did;
+  /**
+   * P-118: the wizard went Back to its first screen — the routine its start made is taken back whole (the start's Undo),
+   * while that is still the last action; refused (`cannot`) otherwise, and nothing changes. No id: the last start's.
+   */
+  uncompose: (routineId?: Id) => Did;
   /** P-114: the composer ended (its last answer, Skip the rest, ⌂ Home): the start's notice, "Made “X”" with its Undo, shown where it lands. */
   composed: (routineId: Id) => void;
   /** P-98: a refusal said in words, in the notice's row (nothing changed, nothing to undo): Plan's "a routine as a step of itself". */
@@ -892,7 +899,15 @@ export const useStore = create<State>()((set, get) => ({
     set({ data: r.data, undo: entry, runNotice: { verb: 'new', text: `Made “${r.name}”`, label: noticeFor('new', undefined).label, entry, quiet: true }, toVerb: undefined, toast: undefined });
     return { ok: true, routineId: r.routineId };
   }),
-  composeAnswer: gated<State['composeAnswer']>(refused, (routineId, start, ask, text) => drafted(routineId, composeAnswer(get().data, routineId, start, ask, text, envNow()))),
+  composeAnswer: gated<State['composeAnswer']>(refused, (routineId, start, ask, text, from) => drafted(routineId, composeAnswer(get().data, routineId, start, ask, text, envNow(), from))),
+  composeBackTo: gated<State['composeBackTo']>(refused, (routineId, length) => drafted(routineId, draftBackTo(get().data, routineId, length))),
+  uncompose: gated<State['uncompose']>(refused, (routineId) => {
+    const s = get();
+    if (!composing || (routineId !== undefined && composing.routineId !== routineId) || s.undo !== composing.entry || !s.data.routines[composing.routineId]) return { ok: false, reason: 'cannot' };
+    composing = undefined;
+    set({ data: applyUndo(s.data, s.undo), undo: undefined, toast: undefined, runNotice: undefined });
+    return { ok: true };
+  }),
   composed: (routineId) =>
     set((s) => {
       const n = s.runNotice;

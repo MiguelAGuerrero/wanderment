@@ -6,8 +6,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { fromBackup, toBackup } from './backup';
-import { addedWords, beginCompose, composeAnswer, linesOf, markStart, nextAsk, STARTS, startOf, StartKey } from './composer';
-import { cancelDraft, draftData, draftOf, saveDraft } from './draft';
+import { addedWords, beginCompose, composeAnswer, linesOf, markStart, nextAsk, plainWords, reviewRows, shownAsks, STARTS, startOf, StartKey, startOfLib, templateStem, wizardDots } from './composer';
+import { cancelDraft, draftBackTo, draftData, draftLength, draftOf, saveDraft } from './draft';
 import { libraryPreview } from './library';
 import { bindingsOf, callIO, Env, isRef, Item, readRoutine, readRun, routineNamed, runVerb } from './run';
 import { runnerView } from './runView';
@@ -491,5 +491,125 @@ describe('P-116: Continue says what it added, or left out', () => {
     expect(addedWords(startOf('decide').asks[0], 'a\nb')).toBe('Added 2 options');
     expect(addedWords(startOf('decide').asks[1], 'a\nb')).toBe('Added 2 things that matter');
     expect(addedWords(startOf('find').asks[0], 'the low end')).toBe('Added “the low end”');
+  });
+});
+
+// ───────── P-118: the wizard ─────────
+
+describe('P-118: Back through the wizard — an answer changed after Back replaces the one it had', () => {
+  /** A start, then answers: each `[key, text, from?]` — `from` the draft's length when that question was first answered. */
+  function walk(start: StartKey, typed: string, steps: [key: string, text: string, from?: number][]) {
+    const b = beginCompose(emptyData(), start, typed, env());
+    if (!b.ok) throw new Error('refused');
+    let d = b.data;
+    const marks: number[] = [];
+    for (const [key, text, from] of steps) {
+      marks.push(draftLength(d, b.routineId));
+      const r = composeAnswer(d, b.routineId, start, key as never, text, env(), from);
+      expect(r.ok, `${key} refused: ${!r.ok && r.reason}`).toBe(true);
+      d = r.data;
+    }
+    return { d, id: b.routineId, marks };
+  }
+  const keptOf = (d: Data, id: Id) =>
+    Object.values(draftData(d, id).routines)
+      .map((r) => (r.each as { kept?: string[] } | undefined)?.kept)
+      .filter(Boolean);
+
+  it('Make it: the ways answered, Back, answered again — the kept list holds the new answer once, never both', () => {
+    const first = walk('make', 'a zine', [ZINE[0], ZINE[1], ZINE[2]]);
+    expect(keptOf(first.d, first.id)).toEqual([['photocopy', 'risograph', 'hand-drawn']]);
+    // Back to the ways (its mark: the draft's length when it was first answered) and changed.
+    const again = composeAnswer(first.d, first.id, 'make', 'ways', 'stencil\nphotocopy', env(), first.marks[2]);
+    expect(again.ok).toBe(true);
+    expect(keptOf(again.data, first.id)).toEqual([['stencil', 'photocopy']]);
+    // And the same answer written again (Continue without a change, after Back): one list, as it was.
+    const same = composeAnswer(first.d, first.id, 'make', 'ways', ZINE[2][1], env(), first.marks[2]);
+    expect(lines(same.data, first.id)).toEqual(lines(first.d, first.id));
+  });
+
+  it('Back to the first question and changed: every later answer goes with it (they are asked again)', () => {
+    const first = walk('make', 'a zine', [ZINE[0], ZINE[1], ZINE[2]]);
+    const back = composeAnswer(first.d, first.id, 'make', 'for', 'for my friends', env(), first.marks[0]);
+    expect(lines(back.data, first.id)[0]).toBe('for my friends');
+    expect(keptOf(back.data, first.id)).toEqual([]);
+    expect(lines(back.data, first.id).join('\n')).not.toContain('12 pages');
+  });
+
+  it('Learn it: parts left out (nothing typed), Back, then typed — Practise is back, with the parts once', () => {
+    const first = walk('learn', 'drawing hands', [['aim', 'draw a hand'], ['parts', '']]);
+    expect(lines(first.d, first.id).some((l) => l.trim() === 'Practise')).toBe(false);
+    const back = composeAnswer(first.d, first.id, 'learn', 'parts', 'fingers\nnails', env(), first.marks[1]);
+    expect(lines(back.data, first.id).filter((l) => l.trim() === 'Practise')).toHaveLength(1);
+    expect(keptOf(back.data, first.id)).toEqual([['fingers', 'nails'], [], []]);
+  });
+
+  it('a follow-up answered again after Back: That’s all, then I’ll find more — the step that adjusts the list is back', () => {
+    const ADJUST = 'Add what you still can’t do, from {faults} >parts';
+    const first = walk('learn', 'drawing hands', [['aim', 'x'], ['parts', 'fingers\nnails'], ['more', 'all']]);
+    expect(lines(first.d, first.id).some((l) => l.trim() === ADJUST)).toBe(false);
+    const back = composeAnswer(first.d, first.id, 'learn', 'more', 'more', env(), first.marks[2]);
+    expect(lines(back.data, first.id).filter((l) => l.trim() === ADJUST)).toHaveLength(1);
+  });
+
+  it('draftBackTo: the draft taken back to a length; already that short, as it is; it saves and reads back', () => {
+    const first = walk('work', 'redo my CV', [['first', 'list my jobs'], ['after', 'pick a template']]);
+    const back = draftBackTo(first.d, first.id, first.marks[1]);
+    expect(back.ok).toBe(true);
+    expect(keptOf(back.data, first.id)).toEqual([['list my jobs']]);
+    expect(draftBackTo(back.data, first.id, first.marks[1] + 5).data).toBe(back.data);
+    savedAndValid(back.data, first.id);
+    expect(draftBackTo(emptyData(), 'nope', 0).ok).toBe(false);
+  });
+});
+
+describe('P-118: the wizard’s dots (the owner: "Plain dots") and its screens', () => {
+  it('one dot per screen — the first, each question shown, the review; a follow-up counts once its list is typed', () => {
+    const learn = startOf('learn');
+    // What do you want to do? · aim · parts · topics · review (the follow-up not yet: no list typed).
+    expect(shownAsks(learn, {})).toEqual([0, 1, 3]);
+    expect(wizardDots(learn, {}, 'new')).toEqual({ total: 5, current: 0, spoken: 'Question 1 of 4' });
+    expect(wizardDots(learn, {}, 1)).toEqual({ total: 5, current: 2, spoken: 'Question 3 of 4' });
+    // Parts typed as a list: "Is that all of them…?" comes into the count.
+    expect(shownAsks(learn, { 1: 'fingers\nnails' })).toEqual([0, 1, 2, 3]);
+    expect(wizardDots(learn, { 1: 'fingers\nnails' }, 2)).toEqual({ total: 6, current: 3, spoken: 'Question 4 of 5' });
+    expect(wizardDots(learn, { 1: 'fingers\nnails' }, 'review')).toEqual({ total: 6, current: 5, spoken: 'Review' });
+    // Work it out: two questions.
+    expect(wizardDots(startOf('work'), {}, 'new')).toEqual({ total: 4, current: 0, spoken: 'Question 1 of 3' });
+  });
+
+  it('a template is its start: Copy… goes through the wizard on it', () => {
+    expect(startOfLib('lib-learn')?.key).toBe('learn');
+    expect(startOfLib('lib-decide')?.key).toBe('decide');
+    expect(startOfLib('lib-work-out')?.key).toBe('work');
+    expect(startOfLib('lib-recall')).toBeUndefined();
+    // Its field starts with the template's own stem where it has one.
+    expect(STARTS.map((s) => templateStem(s))).toEqual(['', 'Make ', 'Learn ', 'Find out ', '']);
+  });
+
+  it('the review reads in plain words — no braces, no "gives", a call with only what was typed into it', () => {
+    for (const [start, typed, answers] of [
+      ['make', 'a kite', []],
+      ['make', 'a zine', ZINE],
+      ['learn', 'drawing hands', [['aim', 'draw a hand'], ['parts', 'fingers\nnails']]],
+      ['find', 'why my mixes sound thin', [['guess', 'the low end']]],
+      ['decide', 'whether to move', [['options', 'move\nstay']]],
+      ['work', 'redo my CV', [['first', 'list my jobs']]],
+    ] as [StartKey, string, [string, string][]][]) {
+      const { d, id } = compose(start, typed, answers);
+      const rows = reviewRows(draftData(d, id), id);
+      expect(rows.length, start).toBeGreaterThan(0);
+      for (const r of rows) {
+        expect(`${r.words} ${(r.with ?? []).join(' ')}`, `${start}: ${r.words}`).not.toMatch(/[{}]|\bgives\b/);
+      }
+    }
+    const { d, id } = compose('make', 'a zine', ZINE);
+    const rows = reviewRows(draftData(d, id), id);
+    expect(rows[0]).toEqual({ depth: 0, kind: 'step', words: 'so neighbours notice the street' });
+    expect(rows.find((r) => r.kind === 'each')?.words).toBe('For each option');
+    expect(rows.find((r) => r.words.startsWith('Make the cheapest'))?.words).toBe('Make the cheapest version of this that can be tried: the option');
+    expect(rows.find((r) => r.words === 'Choose')?.with).toEqual(['with 12 pages, printed and left at five doors as tests', 'with photocopy, risograph and hand-drawn as options']);
+    expect(plainWords('Find one good source on {topic}')).toBe('Find one good source on the topic');
+    expect(plainWords('Mark each {part} and {{x}}')).toBe('Mark each part and {x}');
   });
 });

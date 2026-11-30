@@ -43,20 +43,6 @@ You steer both by editing this file and by telling `/product` how you use the ap
 
 ## Now
 
-### P-118 New as a full-screen step wizard; full pages for the routine picker, library preview and Places `[ux]` `[a11y]` M
-*Status:* todo
-*Why:* owner, 2026-11-28: "none of the composer buttons work … I actually thought like a step wizard of
-sorts … drawers instead of … dialogues or whole page pop-ups"; answered "Yes, build the wizard", "Plain
-dots", and the three full pages. Audit: `.polish/product/ui-containers-audit.md`.
-*Done when:* New is a full-screen step wizard: a top bar with ✕, "New routine" and plain dots; the first
-screen asks "What do you want to do?" with the five starts as full-width cards that always respond (a tap
-with nothing typed focuses the field from the tap and says so in one line); one question per screen with
-Back, Continue and Skip the rest; a review screen with "Open in Plan" (into the draft, as now); browser
-Back steps back through the questions. "A routine" is a full-screen picker with its close in view; the
-library preview is a pushed page and a template's Copy… goes through the wizard; Places is a pushed page.
-An iPhone-with-touch Playwright project covers the wizard, including a tap on an empty field. DESIGN.md
-says which container each surface uses and why.
-
 ### P-91 Erase everything `[data]` `[feature]` S
 *Status:* todo
 *Why:* B-11 lists Erase in Settings, but it has never existed; split out of P-89 as a new destructive
@@ -340,6 +326,7 @@ replayed on start; covered by the persistence tests with a native-flavoured mock
 
 Newest first. One line per batch: date · items · commit.
 
+- 2026-11-28 · P-118 — New as a full-screen step wizard: the dead buttons fixed (React Native Web turned `aria-disabled` into `disabled`; a start tapped with nothing typed now focuses the field from the tap and says "Say what you want to do first"); `/go/new` then one question per screen (`?at=`) with Back, Skip the rest and Continue, plain dots (spoken "Question n of m"), ✕ Close, and a review with "Open in Plan"; browser Back steps back; a changed answer replaces what it wrote. "A routine", the library preview and Places are full pages; a template's Copy… goes through the wizard. Also the P-117 CI fix (a home row's name now wraps at 195 px). An iPhone touch project runs the composer and wizard specs. evidence: composer tests (rewind red without it), go-wizard spec at 390×844 and 195×422 plus the iPhone project, 355 implicated e2e, `verify.sh`. audit: 0 reported · 0 reproduced · 0 fixed · 0 deferred (deferred, owner 2026-11-27).
 - 2026-11-28 · P-117 — the work queue on Home: an "Up next" heading with the first row not waiting marked Next; ↑ Queue on a routine (My routines, read-only Plan, a call row, the library preview) puts its depth-first leaf on the queue as a paused run at the end; ↑ Queue on an In any order part queues that part (`queued` on the run); an "Add to the queue" field adds one-off tasks (an unnamed `task: true` routine with one step, plus its run) with Done and Undo, Edit words and Remove; tasks and parts drag and move like any row; taking a part off never stops its run. Old data reads as today; nothing converted. evidence: golden p117-* frozen from 91788d4 (with what an old build shows for a task), workQueue (20) + golden (9) + persistence (5) tests, go-work-queue spec at 390×844 and 195×422, `verify.sh`. audit: 0 reported · 0 reproduced · 0 fixed · 0 deferred (deferred, owner 2026-11-27).
 - 2026-11-28 · P-116 — the composer, slice 2: Learn it asks for parts and topics (woven with a short subject: "What parts of drawing hands could you practise on their own?") and leaves out Practise or Study when empty; the follow-up "Is that all of them, or will you find more as you go?" (That's all · I'll find more) keeps or removes the list's adjusting step; Find out takes what was typed as the question, the guess as the first step, "Where would you look first?" as a kept list, and calls a "Find out more" copy for leads; Decide takes what was typed as the decision and passes options and what matters to its steps; Make it gains "Try each of these, or pick one now?"; two library steps reworded so answers read naturally. evidence: composer + phrasing tests (1566 unit, 0 wrong in the corpus), go-composer spec (30) at 390×844 and 195×422, implicated specs, `verify.sh`. audit: 0 reported · 0 reproduced · 0 fixed · 0 deferred (deferred, owner 2026-11-27).
 - 2026-11-28 · P-114 — starting with a composer (B-19 slice 1, with 1a): New asks "What do you want to do?" (example: learn to play piano) and offers five starts, the one the first words point to filled (Work it out when nothing is recognised), plus Start from scratch; Make it and Work it out ask at most three plain questions in Plan's look with a "So far" list, write each answer into the routine's draft, and end in Plan in Edit with "Made “X”" and Undo; the other starts copy their template straight to Plan. Phrasing rules (`composedName`, `thingSaid`, `whatFor`) are ours, tested on a 72-phrase corpus (0 wrong); `compromise` measured (+21 % JS, improves 2 of 16 plain outputs, wrong 11 of 13 on "to") and not added. A UI audit ran first (`ui-audit.md`). evidence: phrasing (77) + composer (35) + store (5) tests, go-composer spec at 390×844 and 195×422, 208 implicated e2e, `verify.sh`. audit: 0 reported · 0 reproduced · 0 fixed · 0 deferred (deferred, owner 2026-11-27).

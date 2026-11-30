@@ -216,6 +216,22 @@ export function undoDraftStep(data: Data, rootId: Id): DraftResult {
   return { ok: true, data: withDraft(data, rootId, { ...d, log, base: log.length ? d.base : {} }), view: data };
 }
 
+/** P-118: how many edits the draft holds (0 without one) — where the composer's wizard marks a question's answer to begin. */
+export const draftLength = (data: Data, rootId: Id): number => draftOf(data, rootId)?.log.length ?? 0;
+
+/**
+ * P-118 (the wizard's Back): the draft taken back to its first `length` edits — what a question's answer (and every answer
+ * after it) wrote goes, so the answer written again is never made twice. Already that short or shorter: as it is.
+ */
+export function draftBackTo(data: Data, rootId: Id, length: number): DraftResult {
+  const d = draftOf(data, rootId);
+  if (!d) return { ok: false, data, reason: readDraft(data, rootId).kind === 'locked' ? 'locked' : 'no-draft' };
+  if (d.log.length <= length) return { ok: true, data, view: draftData(data, rootId) };
+  const log = d.log.slice(0, Math.max(0, length));
+  const out = withDraft(data, rootId, { ...d, log, base: log.length ? d.base : {} });
+  return { ok: true, data: out, view: draftData(out, rootId) };
+}
+
 /** The names of the routines the draft changed that were changed elsewhere since (saved no longer as their base). */
 export function changedElsewhere(data: Data, rootId: Id): string[] {
   const d = draftOf(data, rootId);

@@ -1,7 +1,7 @@
 /**
  * P-109 (B-18 slice 1; owner, 2026-11-27: "Let's build the references"): a routine's **Places** — where its work
  * lives, named by the person — seen in three spots (the names under Plan's heading, one door on the home tile, the
- * list in the runner's pull-up panel; never on the runner's face) and kept in the Places sheet (Plan's routine ···
+ * list in the runner's pull-up panel; never on the runner's face) and kept in Places (P-118: a pushed page, was a sheet; Plan's routine ···
  * → Places…): rows of name + where; + Add a place (Name, Where, the filled Add); each row's ··· — Change · Move up
  * · Move down · a line · Remove; every change said here with its Undo. From the tile (and the panel) the same list
  * only opens.
@@ -24,7 +24,7 @@ import { useStore } from '@/store/useStore';
 import { Mark } from './marks';
 import { Notice } from './Notice';
 import { G, SP, TARGET } from './tokens';
-import { Btn, Field, InputRef, Menu, MenuItem, MenuSep, Sheet, T, ViewRef } from './ui';
+import { Btn, Field, InputRef, Menu, MenuItem, MenuSep, Page, T, ViewRef } from './ui';
 
 const WEB = Platform.OS === 'web';
 const RING_IN = WEB ? ({ outlineStyle: 'solid', outlineWidth: 2, outlineColor: G.focus, outlineOffset: -4 } as object) : null;
@@ -134,7 +134,8 @@ export function PlacesSheet({ routineId, name, edit, draft, hint, at, onClose, f
   const closeMenu = () => setMenuFor(null);
   return (
     <>
-      <Sheet title={`Places for ${name}`} onClose={onClose} testID="go-places-sheet" fallback={fallback} inert={!!menuPlace}>
+      {/* P-118: a pushed page (← Back top-left), no longer a sheet — so a row's ··· menu opens over a page, never over a sheet. */}
+      <Page title={`Places for ${name}`} onClose={onClose} testID="go-places-sheet" wayTestID="go-places-close" fallback={fallback} inert={!!menuPlace}>
         <Notice />
         {/* (F-2, audit F6: read only — places stored in a newer version's shape, or the tile's door — said in one line.) */}
         {!editable && (places.length > 0 || !!edit) && (
@@ -180,8 +181,7 @@ export function PlacesSheet({ routineId, name, edit, draft, hint, at, onClose, f
           ) : (
             <Btn ref={addBtn} kind="plain" mark="add" label="Add a place" onPress={() => setForm({ add: true })} testID="go-places-add" {...(!at && !places.length && { dataSet: { first: 'true' } })} />
           ))}
-        <Btn label="Close" onPress={onClose} testID="go-places-close" />
-      </Sheet>
+      </Page>
       {menuPlace && (
         <Menu anchor={() => mores[menuPlace.id]} label={menuPlace.name} onClose={closeMenu} testID="go-place-menu" fallback={addBtn}>
           <MenuItem

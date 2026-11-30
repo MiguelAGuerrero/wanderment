@@ -131,7 +131,7 @@ for (const size of [
       // None yet: nothing new under the heading.
       await expect(page.getByTestId('go-plan-places')).toHaveCount(0);
       let sheet = await openPlaces(page, 'Product design');
-      await expect(sheet.getByRole('heading', { level: 2 })).toHaveText('Places for Product design');
+      await expect(sheet.getByRole('heading', { level: 1 })).toHaveText('Places for Product design'); // (P-118, rewritten: level 1 — Places is a page of its own.)
       await expect(rows(sheet)).toHaveCount(0);
       // Add a place: Name and Where, the filled Add (unavailable until both are typed).
       await sheet.getByTestId('go-places-add').click();

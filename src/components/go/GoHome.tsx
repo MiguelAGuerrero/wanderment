@@ -40,7 +40,6 @@ import { myRoutines } from '@/domain/routines';
 import { homeQueue, leftOff, opensAt, partsText, partsTree, Tile } from '@/domain/runView';
 import { useStore } from '@/store/useStore';
 
-import { NewSheet } from './Composer';
 import { Grip } from './Grip';
 import { Mark } from './marks';
 import { Notice, useRunUndo } from './Notice';
@@ -98,7 +97,6 @@ export function GoHome() {
     router.push(runId ? `/go/run/${runId}/plan` : `/go/routine/${routineId}`);
   };
   /** New: its own sheet asks for the name; the routine only (named, on home, no run), then its Plan with the open row focused. */
-  const [naming, setNaming] = useState(false);
   /** P-101 amendment (ruling 9): a tile's ··· (its menu), then Start over asked. P-100: and its moves in the queue. */
   const [tileMenu, setTileMenu] = useState<Tile | null>(null);
   const menuAt = tileMenu ? tiles.findIndex((t) => keyOf(t) === keyOf(tileMenu)) : -1;
@@ -157,12 +155,6 @@ export function GoHome() {
   /** P-102 audit F5: each tile's ··· (by routine), what its menu hangs from. */
   const [mores] = useState<Record<string, unknown>>(() => ({}));
   const newBtn = useRef<ViewRef>(null);
-  const create = (words: string) => {
-    const did = act().createRoutine(words);
-    if (!did.ok || !did.routineId) return;
-    setNaming(false);
-    toPlan(did.routineId);
-  };
   /** A tile's own button: only now does anything start. Refused: nothing changes. */
   const choose = (t: Tile) => {
     const s = act();
@@ -198,7 +190,7 @@ export function GoHome() {
     else focusOn(title);
   };
   useKeys(
-    focused && !naming && !tileMenu && !restarting && !ending && !placesOf && !keptOf && !partsOf && !rewording,
+    focused && !tileMenu && !restarting && !ending && !placesOf && !keptOf && !partsOf && !rewording,
     {
       'mod+z': () => {
         if (!can) return;
@@ -216,9 +208,7 @@ export function GoHome() {
       testID="go-home"
       settled={here}
       layer={
-        naming ? (
-          <NewSheet onMake={create} onClose={() => setNaming(false)} fallback={newBtn} />
-        ) : keptOf ? (
+        keptOf ? (
           <KeptSheet seq={keptOf.seq} list={keptOf.list} onClose={() => setKeptOf(null)} fallback={title} />
         ) : partsOf?.runId ? (
           <Sheet title={`In any order, in ${partsOf.name}`} onClose={() => setPartsOf(null)} testID="go-parts-sheet" fallback={title}>
@@ -452,7 +442,7 @@ export function GoHome() {
         {/* Left: another place (P-97: My routines, once there is a routine). Right: + New. */}
         <View style={styles.door}>{any && <Btn label="My routines" onPress={() => router.push('/go/routines')} testID="go-my-routines" />}</View>
         <View style={styles.door}>
-          <Btn ref={newBtn} mark="add" label="New" onPress={() => setNaming(true)} testID="go-new" />
+          <Btn ref={newBtn} mark="add" label="New" onPress={() => router.push('/go/new')} testID="go-new" />
         </View>
       </View>
       {/* P-100: the one filled button — the top row's way back in. */}
@@ -478,8 +468,6 @@ export function GoHome() {
   );
 }
 
-/** New (P-95, P-96; P-114: with the starts and the composer): its own sheet — see `Composer.tsx`. */
-export { NewSheet };
 
 /** P-100: what the filled Resume says — the top row's step (its values in place); on a wait, its routine (the wait's words are not a step to do); at the edge, its Plan. */
 export function resumeLabel(t: Tile): string {
@@ -683,12 +671,13 @@ const styles = StyleSheet.create({
   resume: { paddingHorizontal: SP.s3, paddingBottom: SP.s3, gap: SP.s1 },
   // (A description's words: read by a screen reader through `aria-describedby`, never laid out.)
   unseen: { display: 'none' },
-  tileHead: { flexDirection: 'row', alignItems: 'flex-start', gap: SP.s1 },
+  // (CI at P-117, 195 px: the name squeezed to a letter's width beside Next and Last ran — the marks wrap under a name too long to share its line; the name is never narrower than its line.)
+  tileHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: SP.s1 },
   last: { borderWidth: 2, borderColor: G.ink, paddingHorizontal: SP.s1, lineHeight: 22 },
   next: { backgroundColor: G.ink, paddingHorizontal: SP.s1, lineHeight: 22 },
   tileBody: { flex: 1, minWidth: 0, gap: SP.s1, minHeight: TARGET },
   tileOff: { opacity: 0.6 },
-  tileName: { flex: 1, minWidth: 0 },
+  tileName: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, maxWidth: '100%' },
   tileLine: { flexDirection: 'row', alignItems: 'flex-start', gap: SP.s1 },
   tileFoot: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.s2, marginTop: 'auto', paddingTop: SP.s2 },
   // Each as wide as its word needs, sharing what is left (Resume more than Plan); too narrow for both, Plan goes beneath.

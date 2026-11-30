@@ -1671,6 +1671,10 @@ describe('holding the data only while the page is visible (P-29 part B)', () => 
           if (g1) store.setState((st) => ({ data: { ...st.data, routines: { ...st.data.routines, g1: { ...g1, items: (g1.items as { id: string }[]).map((i) => (i.id === 'a' ? { ...i, out: 'brief' } : i)) } } } }));
         },
       },
+      // P-118 (the wizard's Back): the draft taken back to before an answer; and Back to the first screen, the start's
+      // routine taken back whole.
+      composeBackTo: { args: ['g1', 0], setup: drafting(true) },
+      uncompose: { args: [], setup: (store) => void store.getState().startComposing('make', 'a kite') },
     };
     /** What's only on screen this session: these never change the data. */
     const NOT_DATA: Record<string, unknown[]> = {
